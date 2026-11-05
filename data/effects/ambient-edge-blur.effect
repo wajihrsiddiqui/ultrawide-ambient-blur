@@ -3,6 +3,8 @@
 // Passes (driven by src/ambient-edge-blur-filter.cpp, which documents the parameter contract):
 //   ExtendDownsample  canvas-space edge extension of the target content (mirror addressing through the inverse item
 //                     transform), fused with the first 5-tap Dual Kawase downsample
+//   ExtendDownsampleStretch
+//                     the same, with the Stretch edge style: the band next to each edge is spread across the bar
 //   Downsample        5-tap Dual Kawase downsample, level k-1 -> k
 //   Upsample          8-tap Dual Kawase upsample, level k+1 -> k
 //   Composite         final upsample to canvas resolution, fused with the composite: the scene over the ambient,
@@ -24,6 +26,9 @@ uniform float2 content_extent;
 uniform float4 feather_edges; // 1 = feather the u=0, u=1, v=0, v=1 edge; 0 = the edge lies on the canvas border
 uniform float spread_px;
 uniform float feather_px;
+uniform float stretch_band;  // Stretch: width of the source band at each edge, content units (0 = outermost pixels)
+uniform float4 bar_depth;    // Stretch: how far the canvas reaches beyond the u=0, u=1, v=0, v=1 edges, content units
+uniform float glow_strength; // ambient brightness, 1 = as bright as the picture's edges
 
 sampler_state clamp_sampler {
 	Filter   = Linear;
@@ -73,6 +78,35 @@ float4 PSExtendDownsample(VertData v_in) : TARGET
 	sum += extended_content(v_in.uv + o);
 	sum += extended_content(v_in.uv + float2(o.x, -o.y));
 	sum += extended_content(v_in.uv - float2(o.x, -o.y));
+	return sum * 0.125;
+}
+
+// Stretch edge style along one content axis. Beyond an edge, the band [0, stretch_band] next to it is spread across
+// the bar with its orientation kept: the far canvas border shows the outermost pixels and the bar's inner end the
+// band's inner boundary, so movement in the glow runs the same way as in the picture (Mirror reverses it).
+float stretch_axis(float t, float2 depth)
+{
+	if (t < 0.0)
+		return stretch_band * saturate(1.0 + t / max(depth.x, 0.00001));
+	if (t > 1.0)
+		return 1.0 - stretch_band * saturate(1.0 - (t - 1.0) / max(depth.y, 0.00001));
+	return t;
+}
+
+float4 stretched_content(float2 canvas_uv)
+{
+	float2 uv = canvas_to_content(canvas_uv);
+	return image.Sample(clamp_sampler, float2(stretch_axis(uv.x, bar_depth.xy), stretch_axis(uv.y, bar_depth.zw)));
+}
+
+float4 PSExtendDownsampleStretch(VertData v_in) : TARGET
+{
+	float2 o = texel_size * kawase_offset;
+	float4 sum = stretched_content(v_in.uv) * 4.0;
+	sum += stretched_content(v_in.uv - o);
+	sum += stretched_content(v_in.uv + o);
+	sum += stretched_content(v_in.uv + float2(o.x, -o.y));
+	sum += stretched_content(v_in.uv - float2(o.x, -o.y));
 	return sum * 0.125;
 }
 
@@ -138,8 +172,9 @@ float4 PSComposite(VertData v_in) : TARGET
 	// picture dissolves into the ambient. Elsewhere (overlays outside the target, transparent canvas) it is untouched.
 	float coverage = (outside > 0.0 || feather_px <= 0.0) ? 1.0 : smoothstep(0.0, feather_px, inside);
 
-	// Premultiplied "scene over ambient".
-	float4 light = glow * reach;
+	// Premultiplied "scene over ambient". Glow Brightness scales the light everywhere, including under the feathered
+	// band, so the picture still dissolves smoothly into a dimmer glow.
+	float4 light = glow * (reach * glow_strength);
 	return scene * coverage + light * (1.0 - scene.a * coverage);
 }
 
@@ -149,6 +184,15 @@ technique ExtendDownsample
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSExtendDownsample(v_in);
+	}
+}
+
+technique ExtendDownsampleStretch
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSExtendDownsampleStretch(v_in);
 	}
 }
 

@@ -100,6 +100,7 @@ enum Pattern : int {
 	kEdgeStripe = 1, // black with a 16 px white stripe along the left edge
 	kWhiteGrey = 2,  // left half white, right half 18 % grey (linear)
 	kShowcase = 3,   // grid of coloured cells, for visual inspection of the dumped frames
+	kBands = 4,      // green outermost 100 px on the left, red from 100 to 400 px, black elsewhere (edge styles)
 };
 
 constexpr float kGreySrgb = 0.46135613f; // sRGB encoding of linear 0.18
@@ -194,6 +195,11 @@ void pattern_render(void *data, gs_effect_t *)
 		break;
 	case kShowcase:
 		showcase(linear);
+		break;
+	case kBands:
+		fill(0, kSourceWidth, 0.0f, 0.0f, 0.0f, linear);
+		fill(0, 100, 0.0f, 1.0f, 0.0f, linear);
+		fill(100, 300, 1.0f, 0.0f, 0.0f, linear);
 		break;
 	default:
 		fill(0, kSourceWidth / 2, 1.0f, 1.0f, 1.0f, linear);
@@ -415,6 +421,14 @@ void set_double(obs_source_t *source, const char *key, double value)
 	obs_data_release(settings);
 }
 
+void set_int(obs_source_t *source, const char *key, long long value)
+{
+	obs_data_t *const settings = obs_data_create();
+	obs_data_set_int(settings, key, value);
+	obs_source_update(source, settings);
+	obs_data_release(settings);
+}
+
 void set_pattern(obs_source_t *source, int pattern)
 {
 	obs_data_t *const settings = obs_data_create();
@@ -475,8 +489,8 @@ void run_scenario(bool effects_present)
 
 	// --- Properties and status -------------------------------------------------------------------------------
 	check_properties(ambient,
-			 {"status", "target_source", "blur_radius", "blur_spread", "edge_feathering", "measure_gpu_time",
-			  "gpu_stats", "refresh"},
+			 {"status", "target_source", "edge_style", "stretch_source", "blur_radius", "blur_spread",
+			  "edge_feathering", "glow_brightness", "measure_gpu_time", "gpu_stats", "refresh"},
 			 "ambient");
 	check(target_listed(ambient, obs_source_get_uuid(game)), "ambient: target list contains the game source");
 	check_properties(itm, {"status", "peak_brightness_nits", "paper_white_nits", "white_level_hint"}, "SDR->HDR");
@@ -529,6 +543,39 @@ void run_scenario(bool effects_present)
 		check_pixel(frame, 430, kMid, {0, 0, 0, 0}, 0.01f, "Blur Spread 0 leaves the empty canvas transparent");
 		set_double(ambient, "blur_spread", 1024.0);
 
+		// Glow Brightness scales the ambient (premultiplied), and only the ambient.
+		set_double(ambient, "glow_brightness", 50.0);
+		settle();
+		frame = capture(scene_source, false);
+		check_pixel(frame, 430, kMid, {0.5f, 0, 0, 0.5f}, 0.03f, "Glow Brightness 50%: the ambient is half as bright");
+		check_pixel(frame, 1080, kMid, {1, 0, 0, 1}, 0.02f, "Glow Brightness leaves the picture untouched");
+		set_double(ambient, "glow_brightness", 100.0);
+
+		// --- Edge Style: which part of the picture lands where in the left bar (small blur keeps it legible) ------
+		set_pattern(game, kBands);
+		set_double(ambient, "blur_radius", 8.0);
+		set_double(ambient, "blur_spread", 8192.0);
+		settle();
+		frame = capture(scene_source, false);
+		check_pixel(frame, 420, kMid, {0, 1, 0, 1}, 0.05f, "Mirror: beside the edge the bar reflects the outer (green) strip");
+		check_pixel(frame, 200, kMid, {1, 0, 0, 1}, 0.05f, "Mirror: further out it reflects the red band");
+		set_int(ambient, "edge_style", 1); // Stretch
+		set_double(ambient, "stretch_source", 300.0 / 2560.0 * 100.0);
+		settle();
+		frame = capture(scene_source, false);
+		dump(frame, "edge-style-stretch");
+		check_pixel(frame, 420, kMid, {1, 0, 0, 1}, 0.05f, "Stretch: beside the edge the bar shows the strip's inner end (red)");
+		check_pixel(frame, 30, kMid, {0, 1, 0, 1}, 0.05f, "Stretch: the canvas border shows the outermost pixels (green)");
+		check_pixel(frame, 1080, kMid, {0, 0, 0, 1}, 0.02f, "Stretch: the picture itself is untouched");
+		set_double(ambient, "stretch_source", 0.0);
+		settle();
+		frame = capture(scene_source, false);
+		check_pixel(frame, 200, kMid, {0, 1, 0, 1}, 0.05f, "Stretch 0%: the outermost pixels fill the whole bar");
+		set_int(ambient, "edge_style", 0);
+		set_double(ambient, "stretch_source", 10.0);
+		set_double(ambient, "blur_radius", 320.0);
+		set_double(ambient, "blur_spread", 1024.0);
+
 		// --- Edge Feathering: white stripe along the left edge ----------------------------------------------------
 		set_pattern(game, kEdgeStripe);
 		set_double(ambient, "edge_feathering", 0.0);
@@ -570,6 +617,9 @@ void run_scenario(bool effects_present)
 		obs_data_set_double(settings, "blur_radius", 1024.0);
 		obs_data_set_double(settings, "blur_spread", 8192.0);
 		obs_data_set_double(settings, "edge_feathering", 512.0);
+		obs_data_set_int(settings, "edge_style", 1); // exercise the Stretch mapping under rotation and flips
+		obs_data_set_double(settings, "stretch_source", 50.0);
+		obs_data_set_double(settings, "glow_brightness", 0.0);
 		obs_source_update(ambient, settings);
 		obs_data_release(settings);
 	}
@@ -599,6 +649,9 @@ void run_scenario(bool effects_present)
 	set_double(ambient, "blur_radius", 320.0);
 	set_double(ambient, "blur_spread", 1024.0);
 	set_double(ambient, "edge_feathering", 32.0);
+	set_int(ambient, "edge_style", 0);
+	set_double(ambient, "stretch_source", 10.0);
+	set_double(ambient, "glow_brightness", 100.0);
 
 	obs_sceneitem_set_visible(item, false);
 	wait_ms(100);

@@ -9,6 +9,7 @@
 // Pure header (no libobs dependency) so it is unit-tested directly.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -126,6 +127,8 @@ struct ShaderMapping {
 	std::array<float, 2> axis_length{};         // |axis_u|, |axis_v|: on-canvas content width / height
 	std::array<float, 2> extent{};              // distance between the u = 0/1 edges and the v = 0/1 edges, canvas px
 	std::array<float, 4> feather_edges{};       // 1 = feather the u=0, u=1, v=0, v=1 edge; 0 = it lies on the canvas border
+	std::array<float, 4> bar_depth{};           // how far the canvas reaches beyond the u=0, u=1, v=0, v=1 edges, in
+	                                            // content units (0 = no canvas beyond that edge)
 };
 
 // An edge lying on or beyond one side of the canvas borders no visible ambient, so it must not be feathered: a
@@ -174,6 +177,21 @@ struct ShaderMapping {
 	};
 	s.feather_edges = {feather(x00, y00, x01, y01), feather(x10, y10, x11, y11), feather(x00, y00, x10, y10),
 			   feather(x01, y01, x11, y11)};
+
+	// Bar depth per edge: the canvas corners in content coordinates bound how far the empty canvas extends past each
+	// edge. Exact for axis-aligned items; for rotated ones it is the deepest point of the bar.
+	double min_u = 0.0, max_u = 0.0, min_v = 0.0, max_v = 0.0;
+	for (int corner = 0; corner < 4; ++corner) {
+		const double cx = (corner & 1) ? w : 0.0, cy = (corner & 2) ? h : 0.0;
+		const double u = (vy * cx - vx * cy + (vx * m.ty - vy * m.tx)) / det;
+		const double v = (ux * cy - uy * cx + (uy * m.tx - ux * m.ty)) / det;
+		min_u = corner ? std::min(min_u, u) : u;
+		max_u = corner ? std::max(max_u, u) : u;
+		min_v = corner ? std::min(min_v, v) : v;
+		max_v = corner ? std::max(max_v, v) : v;
+	}
+	s.bar_depth = {static_cast<float>(std::max(0.0, -min_u)), static_cast<float>(std::max(0.0, max_u - 1.0)),
+		       static_cast<float>(std::max(0.0, -min_v)), static_cast<float>(std::max(0.0, max_v - 1.0))};
 	return s;
 }
 

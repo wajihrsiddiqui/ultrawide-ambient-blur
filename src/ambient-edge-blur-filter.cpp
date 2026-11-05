@@ -11,12 +11,13 @@
 //      ambient therefore never picks up overlays, and it sees the output of the target's own filters (for example the
 //      SDR -> HDR filter), which is what "expand before blurring" requires.
 //   3. Dual Kawase pyramid in canvas space, RGBA16F linear light: level 1 samples the content through the inverse
-//      transform with mirror addressing (the edge extension), deeper levels halve, then everything upsamples back.
+//      transform and extends it past the edges (Edge Style: mirror addressing, or the Stretch mapping that spreads the
+//      band next to each edge across the bar), deeper levels halve, then everything upsamples back.
 //   4. libobs renders the scene into the filter texture; the composite draws the scene over the ambient, feathers
 //      the scene's coverage toward the ambient inside the target's edges and fades the ambient out with distance.
 //
 // Effect contract with data/effects/ambient-edge-blur.effect (all textures premultiplied alpha):
-//   techniques           ExtendDownsample, Downsample, Upsample, Composite
+//   techniques           ExtendDownsample (Mirror), ExtendDownsampleStretch (Stretch), Downsample, Upsample, Composite
 //   image                texture2d  pass input: target content / previous level / (Composite) the scene, bound by libobs
 //   ambient              texture2d  Composite: pyramid level 1
 //   texel_size           float2     ExtendDownsample, Downsample: 1 / source size; Upsample, Composite: 1 / destination size
@@ -28,6 +29,9 @@
 //   feather_edges        float4     1 = feather the u=0, u=1, v=0, v=1 edge; 0 = that edge lies on the canvas border
 //   spread_px            float      distance beyond the content edge over which the ambient fades out
 //   feather_px           float      width of the blend band inside the content edge
+//   stretch_band         float      ExtendDownsampleStretch: source band width at each edge, content units
+//   bar_depth            float4     ExtendDownsampleStretch: canvas reach beyond the u=0, u=1, v=0, v=1 edges, content units
+//   glow_strength        float      Composite: ambient brightness multiplier
 #include "ambient-edge-blur-filter.hpp"
 
 #include <obs-module.h>
@@ -62,6 +66,9 @@ constexpr const char *kKeyTarget = "target_source";
 constexpr const char *kKeyBlurRadius = "blur_radius";
 constexpr const char *kKeyBlurSpread = "blur_spread";
 constexpr const char *kKeyEdgeFeather = "edge_feathering";
+constexpr const char *kKeyEdgeStyle = "edge_style";
+constexpr const char *kKeyStretchSource = "stretch_source";
+constexpr const char *kKeyGlowBrightness = "glow_brightness";
 constexpr const char *kKeyMeasureGpu = "measure_gpu_time";
 constexpr const char *kKeyStatus = "status";
 constexpr const char *kKeyDiagnostics = "diagnostics";
@@ -74,6 +81,16 @@ constexpr double kDefaultSpread = 1024.0;
 constexpr double kMaxSpread = 8192.0;
 constexpr double kDefaultFeather = 32.0;
 constexpr double kMaxFeather = 512.0;
+constexpr double kDefaultStretchSource = 10.0; // percent of the picture's width / height, per edge
+constexpr double kMaxStretchSource = 50.0;
+constexpr double kDefaultGlowBrightness = 100.0; // percent
+constexpr double kMaxGlowBrightness = 100.0;
+
+// How the picture continues past its edges. Stored as an integer setting; values are part of the saved format.
+enum class EdgeStyle : int {
+	Mirror = 0,  // reflection: the most detail, but movement near an edge runs the opposite way in the glow
+	Stretch = 1, // ScreenX-style: the band next to each edge is spread across the bar, keeping its orientation
+};
 
 constexpr uint32_t kMaxTextureExtent = 16384; // D3D11 feature level 11 limit
 
@@ -163,7 +180,11 @@ struct AmbientEffect {
 	gs_eparam_t *feather_edges = nullptr;
 	gs_eparam_t *spread_px = nullptr;
 	gs_eparam_t *feather_px = nullptr;
+	gs_eparam_t *stretch_band = nullptr;
+	gs_eparam_t *bar_depth = nullptr;
+	gs_eparam_t *glow_strength = nullptr;
 	gs_technique_t *extend_downsample = nullptr;
+	gs_technique_t *extend_downsample_stretch = nullptr;
 	gs_technique_t *downsample = nullptr;
 	gs_technique_t *upsample = nullptr;
 	gs_technique_t *composite = nullptr;
@@ -206,7 +227,11 @@ struct AmbientEffect {
 		param(feather_edges, "feather_edges");
 		param(spread_px, "spread_px");
 		param(feather_px, "feather_px");
+		param(stretch_band, "stretch_band");
+		param(bar_depth, "bar_depth");
+		param(glow_strength, "glow_strength");
 		technique(extend_downsample, "ExtendDownsample");
+		technique(extend_downsample_stretch, "ExtendDownsampleStretch");
 		technique(downsample, "Downsample");
 		technique(upsample, "Upsample");
 		technique(composite, "Composite");
@@ -656,6 +681,9 @@ public:
 		obs_data_set_default_double(settings, kKeyBlurRadius, kDefaultBlurRadius);
 		obs_data_set_default_double(settings, kKeyBlurSpread, kDefaultSpread);
 		obs_data_set_default_double(settings, kKeyEdgeFeather, kDefaultFeather);
+		obs_data_set_default_int(settings, kKeyEdgeStyle, static_cast<long long>(EdgeStyle::Mirror));
+		obs_data_set_default_double(settings, kKeyStretchSource, kDefaultStretchSource);
+		obs_data_set_default_double(settings, kKeyGlowBrightness, kDefaultGlowBrightness);
 		obs_data_set_default_bool(settings, kKeyMeasureGpu, false);
 	}
 
@@ -669,6 +697,16 @@ public:
 			std::clamp(finite_or(obs_data_get_double(settings, kKeyBlurSpread), kDefaultSpread), 0.0, kMaxSpread);
 		feather_px_ = std::clamp(finite_or(obs_data_get_double(settings, kKeyEdgeFeather), kDefaultFeather), 0.0,
 					 kMaxFeather);
+		edge_style_ = obs_data_get_int(settings, kKeyEdgeStyle) == static_cast<long long>(EdgeStyle::Stretch)
+				      ? EdgeStyle::Stretch
+				      : EdgeStyle::Mirror;
+		stretch_band_ = std::clamp(finite_or(obs_data_get_double(settings, kKeyStretchSource), kDefaultStretchSource),
+					   0.0, kMaxStretchSource) /
+				100.0;
+		glow_strength_ =
+			std::clamp(finite_or(obs_data_get_double(settings, kKeyGlowBrightness), kDefaultGlowBrightness), 0.0,
+				   kMaxGlowBrightness) /
+			100.0;
 		measure_gpu_ = obs_data_get_bool(settings, kKeyMeasureGpu);
 	}
 
@@ -771,6 +809,7 @@ public:
 			 mapping->feather_edges[2], mapping->feather_edges[3]);
 		gs_effect_set_float(effect_.spread_px, static_cast<float>(spread_px_));
 		gs_effect_set_float(effect_.feather_px, static_cast<float>(feather_px_));
+		gs_effect_set_float(effect_.glow_strength, static_cast<float>(glow_strength_));
 
 		GpuTiming::Scope span = timing.composite();
 		gs_blend_state_push();
@@ -801,6 +840,25 @@ public:
 		else
 			obs_property_list_add_string(target, text("AmbientEdgeBlur.Target.None"), "");
 
+		obs_property_t *const style = obs_properties_add_list(root, kKeyEdgeStyle, text("AmbientEdgeBlur.EdgeStyle"),
+								      OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+		obs_property_set_long_description(style, text("AmbientEdgeBlur.EdgeStyle.Tooltip"));
+		obs_property_list_add_int(style, text("AmbientEdgeBlur.EdgeStyle.Mirror"),
+					  static_cast<long long>(EdgeStyle::Mirror));
+		obs_property_list_add_int(style, text("AmbientEdgeBlur.EdgeStyle.Stretch"),
+					  static_cast<long long>(EdgeStyle::Stretch));
+		obs_property_set_modified_callback(style, &AmbientEdgeBlurFilter::edge_style_changed);
+
+		obs_property_t *const stretch = obs_properties_add_float_slider(
+			root, kKeyStretchSource, text("AmbientEdgeBlur.StretchSource"), 0.0, kMaxStretchSource, 0.5);
+		obs_property_float_set_suffix(stretch, " %");
+		obs_property_set_long_description(stretch, text("AmbientEdgeBlur.StretchSource.Tooltip"));
+		if (self) {
+			raii::DataRef settings(obs_source_get_settings(self->context_));
+			obs_property_set_visible(stretch, settings && obs_data_get_int(settings.get(), kKeyEdgeStyle) ==
+										 static_cast<long long>(EdgeStyle::Stretch));
+		}
+
 		obs_property_t *const radius = obs_properties_add_float_slider(
 			root, kKeyBlurRadius, text("AmbientEdgeBlur.BlurRadius"), 0.0, kMaxBlurRadius, 1.0);
 		obs_property_float_set_suffix(radius, " px");
@@ -815,6 +873,11 @@ public:
 			root, kKeyEdgeFeather, text("AmbientEdgeBlur.EdgeFeathering"), 0.0, kMaxFeather, 1.0);
 		obs_property_float_set_suffix(feather, " px");
 		obs_property_set_long_description(feather, text("AmbientEdgeBlur.EdgeFeathering.Tooltip"));
+
+		obs_property_t *const glow = obs_properties_add_float_slider(
+			root, kKeyGlowBrightness, text("AmbientEdgeBlur.GlowBrightness"), 0.0, kMaxGlowBrightness, 1.0);
+		obs_property_float_set_suffix(glow, " %");
+		obs_property_set_long_description(glow, text("AmbientEdgeBlur.GlowBrightness.Tooltip"));
 
 		raii::PropertiesRef diagnostics(obs_properties_create());
 		obs_property_t *const measure =
@@ -833,6 +896,19 @@ public:
 	}
 
 private:
+	// UI thread: Stretch Source only applies to the Stretch edge style.
+	static bool edge_style_changed(obs_properties_t *props, obs_property_t *, obs_data_t *settings) noexcept
+	{
+		return guarded_value("edge_style_changed", false, [&] {
+			obs_property_t *const stretch = obs_properties_get(props, kKeyStretchSource);
+			if (!stretch)
+				return false;
+			obs_property_set_visible(stretch, obs_data_get_int(settings, kKeyEdgeStyle) ==
+								  static_cast<long long>(EdgeStyle::Stretch));
+			return true; // refresh the view
+		});
+	}
+
 	void set_status(Status status) noexcept { status_.store(status, std::memory_order_relaxed); }
 
 	[[nodiscard]] Status resolve_target(obs_source_t *parent, TargetSearch &search) const noexcept
@@ -930,10 +1006,16 @@ private:
 			gs_effect_set_float(effect_.kawase_offset, plan.offset);
 		};
 
-		// Level 1: the mirrored extension of the content, sampled through the inverse transform.
+		// Level 1: the content and its extension past the edges (Edge Style), sampled through the inverse transform.
 		bind(content, true, canvas_w, canvas_h);
 		set_mapping_params(m);
-		bool ok = draw_pass(levels_[1].get(), widths[1], heights[1], space, effect_.extend_downsample);
+		gs_technique_t *extend = effect_.extend_downsample;
+		if (edge_style_ == EdgeStyle::Stretch) {
+			gs_effect_set_float(effect_.stretch_band, static_cast<float>(stretch_band_));
+			set_vec4(effect_.bar_depth, m.bar_depth[0], m.bar_depth[1], m.bar_depth[2], m.bar_depth[3]);
+			extend = effect_.extend_downsample_stretch;
+		}
+		bool ok = draw_pass(levels_[1].get(), widths[1], heights[1], space, extend);
 
 		for (int k = 2; ok && k <= levels; ++k) {
 			gs_texture_t *const source = gs_texrender_get_texture(levels_[k - 1].get());
@@ -1104,6 +1186,9 @@ private:
 	double blur_radius_px_ = kDefaultBlurRadius;
 	double spread_px_ = kDefaultSpread;
 	double feather_px_ = kDefaultFeather;
+	EdgeStyle edge_style_ = EdgeStyle::Mirror;
+	double stretch_band_ = kDefaultStretchSource / 100.0; // content units
+	double glow_strength_ = kDefaultGlowBrightness / 100.0;
 	bool measure_gpu_ = false;
 
 	// GPU resources (graphics thread).

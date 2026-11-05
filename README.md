@@ -28,9 +28,12 @@ on the scene.
 | Setting | Default | Range | Effect |
 |---|---|---|---|
 | Source to Extend | automatic | items in the scene | The source whose edges are extended (items inside groups work too). |
+| Edge Style | Mirror | Mirror, Stretch | How the picture continues past its edges. **Mirror** reflects it: the most detail, but movement near an edge runs the opposite way in the glow. **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. |
+| Stretch Source | 10 % | 0–50 % | Stretch only: how much of the picture, inward from each edge, is stretched across the empty space. 0 % repeats only the outermost pixels. |
 | Blur Radius | 320 px | 0–1024 px | Blur size: twice the standard deviation of the equivalent Gaussian blur. |
 | Blur Spread | 1024 px | 0–8192 px | How far beyond the edges the glow reaches before it has faded out. |
 | Edge Feathering | 32 px | 0–512 px | Gradient just inside the source's edge that dissolves the sharp picture into the glow. Edges on the canvas border are never feathered. |
+| Glow Brightness | 100 % | 0–100 % | Brightness of the glow compared with the picture's edges. |
 | Measure GPU time | off | | Writes the filter's GPU time to the OBS log every 10 seconds and shows it in the properties. |
 
 ### SDR to HDR settings

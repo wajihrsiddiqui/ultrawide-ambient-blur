@@ -222,6 +222,56 @@ void test_geometry()
 		CHECK(mr && mr->feather_edges == (std::array<float, 4>{1, 1, 1, 1}));
 	}
 
+	// Bar depth (Stretch edge style): how far the canvas reaches past each edge, in content units.
+	if (m) {
+		CHECK_NEAR(m->bar_depth[0], 440.0 / 2560.0, 1e-6);
+		CHECK_NEAR(m->bar_depth[1], 440.0 / 2560.0, 1e-6);
+		CHECK_NEAR(m->bar_depth[2], 0.0, 1e-6);
+		CHECK_NEAR(m->bar_depth[3], 0.0, 1e-6);
+	}
+	{
+		ItemContent flush_left = centered;
+		flush_left.content_to_canvas = Affine2D{1, 0, 0, 1, 0, 0};
+		const auto ml = make_shader_mapping(flush_left, W, H);
+		CHECK(ml.has_value());
+		if (ml) {
+			CHECK_NEAR(ml->bar_depth[0], 0.0, 1e-6);
+			CHECK_NEAR(ml->bar_depth[1], 880.0 / 2560.0, 1e-6);
+		}
+		ItemContent pillarboxed = centered; // a 4:3 picture cropped out of the 16:9 frame, centred at full height
+		pillarboxed.src_x = 320;
+		pillarboxed.src_w = 1920;
+		pillarboxed.content_to_canvas = Affine2D{1, 0, 0, 1, 760, 0};
+		const auto mp = make_shader_mapping(pillarboxed, W, H);
+		CHECK(mp.has_value());
+		if (mp) {
+			CHECK_NEAR(mp->bar_depth[0], 760.0 / 1920.0, 1e-6);
+			CHECK_NEAR(mp->bar_depth[1], 760.0 / 1920.0, 1e-6);
+		}
+		ItemContent scaled = centered; // 0.75 scale at (620, 140): bars on every side
+		scaled.content_to_canvas = Affine2D{0.75, 0, 0, 0.75, 620, 140};
+		const auto ms = make_shader_mapping(scaled, W, H);
+		CHECK(ms.has_value());
+		if (ms) {
+			CHECK_NEAR(ms->bar_depth[0], 620.0 / 1920.0, 1e-6);
+			CHECK_NEAR(ms->bar_depth[1], 900.0 / 1920.0, 1e-6);
+			CHECK_NEAR(ms->bar_depth[2], 140.0 / 1080.0, 1e-6);
+			CHECK_NEAR(ms->bar_depth[3], 220.0 / 1080.0, 1e-6);
+		}
+		ItemContent flipped = centered; // horizontal flip: the u = 0 edge is now on the right
+		flipped.content_to_canvas = Affine2D{-1, 0, 0, 1, 3000, 0};
+		const auto mf = make_shader_mapping(flipped, W, H);
+		CHECK(mf.has_value());
+		if (mf) {
+			CHECK_NEAR(mf->bar_depth[0], 440.0 / 2560.0, 1e-6);
+			CHECK_NEAR(mf->bar_depth[1], 440.0 / 2560.0, 1e-6);
+		}
+		ItemContent covering = centered; // larger than the canvas: no bars anywhere
+		covering.content_to_canvas = Affine2D{1.5, 0, 0, 1.5, -200, -100};
+		const auto mc = make_shader_mapping(covering, W, H);
+		CHECK(mc && mc->bar_depth == (std::array<float, 4>{0, 0, 0, 0}));
+	}
+
 	// Degenerate placements are rejected.
 	ItemContent zero = centered;
 	zero.content_to_canvas = Affine2D{0, 0, 0, 1, 0, 0};
