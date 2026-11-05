@@ -53,20 +53,22 @@ on the scene.
 ## Building
 
 Requirements: Windows 10/11 x64, an installed OBS Studio (30.1+), Visual Studio 2022 or 2026 with the
-*Desktop development with C++* workload, and CMake 3.26+. The build finds the installed OBS, downloads the libobs headers
-for exactly that version (cached in `.deps/`) and generates the import library from your `obs.dll`. After an OBS update
-it reconfigures itself on the next build.
+*Desktop development with C++* workload, and CMake 3.26+. The build uses the newest Visual Studio installed (OBS 33 is
+itself built with Visual Studio 2026). It finds the installed OBS, downloads the libobs headers for exactly that version
+(cached in `.deps/`) and generates the import library from your `obs.dll`. After an OBS update it reconfigures itself on
+the next build.
 
 ```powershell
-cmake --preset vs2026                           # or vs2022
-cmake --build --preset vs2026-release
-ctest --preset vs2026-release                   # unit tests + headless OBS integration test
-cmake --install build/vs2026 --config Release   # -> %ProgramData%\obs-studio\plugins\ambient-edge-blur
+cmake --preset default
+cmake --build --preset release
+ctest --preset release                          # unit tests + headless OBS integration test
+cmake --install build/default --config Release  # -> %ProgramData%\obs-studio\plugins\ambient-edge-blur
 ```
 
-- **ZIP for sharing:** run `cpack -C Release` inside `build/vs2026`, then extract the archive into
+- **VS Code:** with the CMake Tools extension, choose the *Windows x64 (newest Visual Studio)* configure preset.
+- **ZIP for sharing:** run `cpack -C Release` inside `build/default`, then extract the archive into
   `%ProgramData%\obs-studio\plugins`.
-- **Debugging:** open `build/vs2026/ambient-edge-blur.sln` and press F5. Visual Studio starts your installed OBS with
+- **Debugging:** open `build/default/ambient-edge-blur.sln` and press F5. Visual Studio starts your installed OBS with
   the freshly built plugin (through `OBS_PLUGINS_PATH`), so nothing needs installing. Remove any installed copy first so
   OBS doesn't see the plugin twice.
 - **Plugin layout:** builds for OBS 33+ use OBS's modern plugin layout (`<plugin>\<plugin>.dll` plus `<plugin>\data`,

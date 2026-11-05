@@ -3,32 +3,17 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 26, "patch": 0 },
   "configurePresets": [
     {
-      "name": "windows-base",
-      "hidden": true,
+      "name": "default",
+      "displayName": "Windows x64 (newest Visual Studio)",
+      "description": "Builds with the newest Visual Studio installed, 2022 or later.",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "architecture": { "value": "x64", "strategy": "set" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
-    },
-    {
-      "name": "vs2022",
-      "displayName": "Visual Studio 2022 (x64)",
-      "description": "Recommended: VC++ runtime requirements no newer than OBS Studio's own.",
-      "inherits": "windows-base",
-      "generator": "Visual Studio 17 2022"
-    },
-    {
-      "name": "vs2026",
-      "displayName": "Visual Studio 2026 (x64)",
-      "description": "Requires an up-to-date VC++ 14.5x runtime on every machine that loads the plugin.",
-      "inherits": "windows-base",
-      "generator": "Visual Studio 18 2026"
     }
   ],
   "buildPresets": [
-    { "name": "vs2022-release", "displayName": "Release", "configurePreset": "vs2022", "configuration": "Release" },
-    { "name": "vs2022-debug", "displayName": "Debug", "configurePreset": "vs2022", "configuration": "Debug" },
-    { "name": "vs2026-release", "displayName": "Release", "configurePreset": "vs2026", "configuration": "Release" },
-    { "name": "vs2026-debug", "displayName": "Debug", "configurePreset": "vs2026", "configuration": "Debug" }
+    { "name": "release", "displayName": "Release", "configurePreset": "default", "configuration": "Release" },
+    { "name": "debug", "displayName": "Debug", "configurePreset": "default", "configuration": "Debug" }
   ],
   "testPresets": [
     {
@@ -37,9 +22,7 @@
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
     },
-    { "name": "vs2022-release", "displayName": "Release", "inherits": "test-base", "configurePreset": "vs2022", "configuration": "Release" },
-    { "name": "vs2022-debug", "displayName": "Debug", "inherits": "test-base", "configurePreset": "vs2022", "configuration": "Debug" },
-    { "name": "vs2026-release", "displayName": "Release", "inherits": "test-base", "configurePreset": "vs2026", "configuration": "Release" },
-    { "name": "vs2026-debug", "displayName": "Debug", "inherits": "test-base", "configurePreset": "vs2026", "configuration": "Debug" }
+    { "name": "release", "displayName": "Release", "inherits": "test-base", "configurePreset": "default", "configuration": "Release" },
+    { "name": "debug", "displayName": "Debug", "inherits": "test-base", "configurePreset": "default", "configuration": "Debug" }
   ]
 }
