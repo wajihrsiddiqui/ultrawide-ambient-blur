@@ -1,0 +1,180 @@
+// Ambient Edge Blur
+//
+// Passes (driven by src/ambient-edge-blur-filter.cpp, which documents the parameter contract):
+//   ExtendDownsample  canvas-space edge extension of the target content (mirror addressing through the inverse item
+//                     transform), fused with the first 5-tap Dual Kawase downsample
+//   Downsample        5-tap Dual Kawase downsample, level k-1 -> k
+//   Upsample          8-tap Dual Kawase upsample, level k+1 -> k
+//   Composite         final upsample to canvas resolution, fused with the composite: the scene over the ambient,
+//                     feathered inside the target's edges, faded out with distance beyond them
+//
+// Every texture holds premultiplied alpha. The pyramid is RGBA16F linear light and nothing here clamps colour, so
+// HDR values (> 1.0 in OBS's Rec. 709 extended canvas) pass through to the output untouched.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d ambient;
+
+uniform float2 texel_size;
+uniform float kawase_offset;
+uniform float4 canvas_to_content_u;
+uniform float4 canvas_to_content_v;
+uniform float4 content_axes;
+uniform float2 content_extent;
+uniform float4 feather_edges; // 1 = feather the u=0, u=1, v=0, v=1 edge; 0 = the edge lies on the canvas border
+uniform float spread_px;
+uniform float feather_px;
+
+sampler_state clamp_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+// Mirrored repeat: beyond each edge the content continues as its reflection, so the ambient carries the colours that
+// actually sit at that edge (and, further out, the colours progressively deeper inside the picture).
+sampler_state mirror_sampler {
+	Filter   = Linear;
+	AddressU = Mirror;
+	AddressV = Mirror;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+// Canvas UV -> content UV of the target item (any position, scale, rotation or flip). [0, 1] is the visible content.
+float2 canvas_to_content(float2 canvas_uv)
+{
+	float3 p = float3(canvas_uv, 1.0);
+	return float2(dot(canvas_to_content_u.xyz, p), dot(canvas_to_content_v.xyz, p));
+}
+
+float4 extended_content(float2 canvas_uv)
+{
+	return image.Sample(mirror_sampler, canvas_to_content(canvas_uv));
+}
+
+// texel_size = 1 / source size; diagonal taps at +-offset source texels.
+float4 PSExtendDownsample(VertData v_in) : TARGET
+{
+	float2 o = texel_size * kawase_offset;
+	float4 sum = extended_content(v_in.uv) * 4.0;
+	sum += extended_content(v_in.uv - o);
+	sum += extended_content(v_in.uv + o);
+	sum += extended_content(v_in.uv + float2(o.x, -o.y));
+	sum += extended_content(v_in.uv - float2(o.x, -o.y));
+	return sum * 0.125;
+}
+
+float4 PSDownsample(VertData v_in) : TARGET
+{
+	float2 o = texel_size * kawase_offset;
+	float4 sum = image.Sample(clamp_sampler, v_in.uv) * 4.0;
+	sum += image.Sample(clamp_sampler, v_in.uv - o);
+	sum += image.Sample(clamp_sampler, v_in.uv + o);
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(o.x, -o.y));
+	sum += image.Sample(clamp_sampler, v_in.uv - float2(o.x, -o.y));
+	return sum * 0.125;
+}
+
+// texel_size = 1 / destination size; taps at +-offset and +-offset/2 destination texels.
+float4 PSUpsample(VertData v_in) : TARGET
+{
+	float2 h = texel_size * (0.5 * kawase_offset);
+	float4 sum = image.Sample(clamp_sampler, v_in.uv + float2(-2.0 * h.x, 0.0));
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(-h.x, h.y)) * 2.0;
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(0.0, 2.0 * h.y));
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(h.x, h.y)) * 2.0;
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(2.0 * h.x, 0.0));
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(h.x, -h.y)) * 2.0;
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(0.0, -2.0 * h.y));
+	sum += image.Sample(clamp_sampler, v_in.uv + float2(-h.x, -h.y)) * 2.0;
+	return sum * (1.0 / 12.0);
+}
+
+// The last upsample (pyramid level 1 -> canvas), evaluated directly at canvas resolution inside the composite.
+float4 ambient_upsample(float2 uv)
+{
+	float2 h = texel_size * (0.5 * kawase_offset);
+	float4 sum = ambient.Sample(clamp_sampler, uv + float2(-2.0 * h.x, 0.0));
+	sum += ambient.Sample(clamp_sampler, uv + float2(-h.x, h.y)) * 2.0;
+	sum += ambient.Sample(clamp_sampler, uv + float2(0.0, 2.0 * h.y));
+	sum += ambient.Sample(clamp_sampler, uv + float2(h.x, h.y)) * 2.0;
+	sum += ambient.Sample(clamp_sampler, uv + float2(2.0 * h.x, 0.0));
+	sum += ambient.Sample(clamp_sampler, uv + float2(h.x, -h.y)) * 2.0;
+	sum += ambient.Sample(clamp_sampler, uv + float2(0.0, -2.0 * h.y));
+	sum += ambient.Sample(clamp_sampler, uv + float2(-h.x, -h.y)) * 2.0;
+	return sum * (1.0 / 12.0);
+}
+
+float4 PSComposite(VertData v_in) : TARGET
+{
+	float4 scene = image.Sample(clamp_sampler, v_in.uv);
+	float4 glow = ambient_upsample(v_in.uv);
+
+	// Distance (canvas px) from the content rectangle, outside it and inside it.
+	float2 content_uv = canvas_to_content(v_in.uv);
+	float2 overshoot = content_uv - saturate(content_uv);
+	float outside = length(overshoot.x * content_axes.xy + overshoot.y * content_axes.zw);
+	// Distance to each edge that has visible ambient beyond it; edges on the canvas border are pushed out of reach.
+	float4 edge = float4(content_uv.x, 1.0 - content_uv.x, content_uv.y, 1.0 - content_uv.y) * content_extent.xxyy;
+	edge += (1.0 - feather_edges) * 100000.0;
+	float inside = max(min(min(edge.x, edge.y), min(edge.z, edge.w)), 0.0);
+
+	// Blur Spread: the ambient fades smoothly to nothing over spread_px beyond the edge.
+	float reach = (spread_px > 0.0) ? 1.0 - smoothstep(0.0, spread_px, outside) : ((outside > 0.0) ? 0.0 : 1.0);
+
+	// Edge Feathering: inside the target the scene's coverage ramps from 0 at the edge to 1 at feather_px, so the sharp
+	// picture dissolves into the ambient. Elsewhere (overlays outside the target, transparent canvas) it is untouched.
+	float coverage = (outside > 0.0 || feather_px <= 0.0) ? 1.0 : smoothstep(0.0, feather_px, inside);
+
+	// Premultiplied "scene over ambient".
+	float4 light = glow * reach;
+	return scene * coverage + light * (1.0 - scene.a * coverage);
+}
+
+technique ExtendDownsample
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSExtendDownsample(v_in);
+	}
+}
+
+technique Downsample
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDownsample(v_in);
+	}
+}
+
+technique Upsample
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSUpsample(v_in);
+	}
+}
+
+technique Composite
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSComposite(v_in);
+	}
+}

@@ -1,0 +1,90 @@
+// SDR -> HDR inverse tone mapping
+//
+// Per-pixel implementation of the curve in src/tonemap-math.hpp (the unit-tested reference; keep them identical).
+// Input: SDR, linear light (sampled through an sRGB view), premultiplied alpha.
+// Output: linear Rec. 709 primaries in OBS's HDR canvas units (1.0 = OBS SDR white level). libobs converts that to
+// Rec. 2020 primaries and PQ (or HLG) at the output stage, so nothing here encodes PQ for output.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+
+uniform float4 itm_curve;        // (knee_pq, white_pq, peak_pq, delta)
+uniform float paper_white_nits;  // luminance of SDR reference white before expansion
+uniform float output_scale;      // 1 / OBS SDR white level: nits -> canvas units
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+// SMPTE ST 2084: absolute luminance (nits) -> signal in [0, 1].
+float pq_encode(float nits)
+{
+	float p = pow(saturate(nits / 10000.0), 0.1593017578125);
+	return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375);
+}
+
+// SMPTE ST 2084: signal in [0, 1] -> absolute luminance (nits).
+float pq_decode(float signal)
+{
+	float p = pow(saturate(signal), 1.0 / 78.84375);
+	float numerator = max(p - 0.8359375, 0.0);
+	float denominator = 18.8515625 - 18.6875 * p;
+	return 10000.0 * pow(numerator / denominator, 1.0 / 0.1593017578125);
+}
+
+// Expansion segment for signals above the knee: Hermite with h(0) = 0, h'(0) = 1, h(1) = delta, h'(1) = delta;
+// continues on the tangent line above SDR white (filter overshoot).
+float expand_pq(float x)
+{
+	float knee = itm_curve.x;
+	float width = itm_curve.y - itm_curve.x;
+	float t = (x - knee) / width;
+	if (t >= 1.0)
+		return min(itm_curve.z + (x - itm_curve.y) * itm_curve.w, 1.0);
+	return knee + width * (t + (itm_curve.w - 1.0) * t * t * (2.0 - t));
+}
+
+float4 PSDraw(VertData v_in) : TARGET
+{
+	float4 rgba = image.Sample(def_sampler, v_in.uv);
+	if (rgba.a <= 0.0)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	float3 rgb = rgba.rgb / rgba.a;
+	float luminance = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+
+	// Shadows and mid-tones: exactly paper-white scale. Highlights above the knee: expanded toward the peak,
+	// scaling the colour by L_out / L_in so hue and chromaticity are preserved.
+	float scale = paper_white_nits;
+	if (luminance > 0.000001 && itm_curve.y > itm_curve.x) {
+		float signal = pq_encode(luminance * paper_white_nits);
+		if (signal > itm_curve.x)
+			scale = pq_decode(expand_pq(signal)) / luminance;
+	}
+
+	return float4(rgb * (scale * output_scale * rgba.a), rgba.a);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDraw(v_in);
+	}
+}

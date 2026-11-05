@@ -1,0 +1,12 @@
+# Build trees (CMakePresets.json puts them under build/<preset>)
+/build/
+/out/
+
+# Downloaded obs-studio sources (libobs headers), cached per OBS version
+/.deps/
+
+# IDE / user-local state
+/.vs/
+/.vscode/
+CMakeUserPresets.json
+*.user

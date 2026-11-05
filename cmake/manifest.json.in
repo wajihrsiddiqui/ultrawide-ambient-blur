@@ -1,0 +1,15 @@
+{
+    "id": "@PROJECT_NAME@",
+    "name": "@PROJECT_NAME@",
+    "display_name": "@AEB_DISPLAY_NAME@",
+    "version": "@PROJECT_VERSION@",
+    "description": "@PROJECT_DESCRIPTION@",
+    "long_description": "Ambient Edge Blur (scene filter) fills the empty canvas around a source with a mirrored, heavily blurred extension of its edges that follows the source's position, scale, rotation and crop. SDR to HDR (source filter) expands SDR sources into HDR with adjustable peak brightness and paper white.",
+    "urls": {
+        "repository": "@PROJECT_HOMEPAGE_URL@",
+        "website": "@PROJECT_HOMEPAGE_URL@",
+        "support": "@PROJECT_HOMEPAGE_URL@/issues"
+    },
+    "has_banner": false,
+    "has_icon": false
+}
