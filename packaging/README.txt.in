@@ -1,0 +1,26 @@
+Ambient Edge Blur for OBS Studio @PROJECT_VERSION@
+@PROJECT_HOMEPAGE_URL@
+
+Fills the empty sides of an ultrawide canvas with a soft glow from your game,
+and can turn SDR games into HDR.
+
+INSTALL
+  1. Close OBS Studio.
+  2. Copy this "ambient-edge-blur" folder into C:\ProgramData\obs-studio\plugins
+     (create the "plugins" folder if it doesn't exist yet). You should end up with:
+       C:\ProgramData\obs-studio\plugins\ambient-edge-blur\ambient-edge-blur.dll
+  3. Start OBS Studio. "Ambient Edge Blur" and "SDR to HDR (Inverse Tone Mapping)"
+     now appear in the Filters window.
+
+UNINSTALL
+  Close OBS Studio and delete C:\ProgramData\obs-studio\plugins\ambient-edge-blur
+
+REQUIREMENTS
+  Windows 10 or 11 (64-bit) and OBS Studio @AEB_MIN_OBS_VERSION@ or newer.
+
+Setup guides, settings, troubleshooting and the complete source code:
+  @PROJECT_HOMEPAGE_URL@
+
+LICENSE
+  GNU General Public License, version 2 or (at your option) any later version.
+  See the LICENSE file in this folder.

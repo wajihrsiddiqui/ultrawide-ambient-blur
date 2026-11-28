@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SDR -> HDR inverse tone mapping (ITM), reference implementation.
 //
 // The curve operates on luminance in the SMPTE ST 2084 (PQ) perceptual domain:

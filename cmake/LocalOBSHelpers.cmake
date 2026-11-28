@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Helpers for compiling OBS Studio plugins against the binary OBS installation on a Windows
 # machine. OBS's Windows installer ships no headers and no import libraries, so these helpers:
 #

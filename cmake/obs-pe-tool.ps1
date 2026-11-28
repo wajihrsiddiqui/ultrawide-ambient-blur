@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 <#
 .SYNOPSIS
     Build-time helper for compiling OBS Studio plugins against a binary OBS installation.

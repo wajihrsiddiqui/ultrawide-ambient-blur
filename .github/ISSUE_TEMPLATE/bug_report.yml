@@ -1,0 +1,70 @@
+name: Bug report
+description: Something doesn't work or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The [troubleshooting guide](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/blob/main/docs/troubleshooting.md) covers the most common problems, so it's worth a quick look first.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: obs-version
+    attributes:
+      label: OBS Studio version
+      placeholder: "33.0.1"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Graphics card and display
+      placeholder: "RTX 4070, 3440x1440 HDR monitor"
+  - type: dropdown
+    id: source
+    attributes:
+      label: What are you capturing?
+      options:
+        - Game Capture
+        - Window Capture
+        - Display Capture
+        - Video Capture Device (capture card or camera)
+        - Something else
+  - type: dropdown
+    id: color-space
+    attributes:
+      label: OBS Color Space (Settings > Advanced > Video)
+      options:
+        - Rec. 709 (SDR)
+        - Rec. 2100 (PQ)
+        - Rec. 2100 (HLG)
+        - Something else
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead? Screenshots help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add Ambient Edge Blur to the scene
+        2. ...
+  - type: textarea
+    id: status
+    attributes:
+      label: Filter status lines
+      description: Copy the status line at the top of each filter's settings.
+  - type: input
+    id: log
+    attributes:
+      label: OBS log link
+      description: In OBS, choose Help > Log Files > Upload Current Log File, then paste the link here.

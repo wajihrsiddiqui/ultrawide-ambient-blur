@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Owning wrappers for libobs reference-counted objects and graphics resources.
 #pragma once
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Dual Kawase blur schedule.
 //
 // The blur is a pyramid: `levels` 5-tap downsamples (each halving the resolution) followed by the same number of

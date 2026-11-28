@@ -1,0 +1,16 @@
+name: Feature idea
+description: Suggest something the plugin could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the idea and what you'd use it for.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: Your game or console, capture method, canvas size and whether you use HDR. Optional, but it helps.

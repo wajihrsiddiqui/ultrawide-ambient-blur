@@ -1,99 +1,176 @@
-# Ambient Edge Blur for OBS Studio
+<p align="center">
+  <img src="docs/media/banner.png" alt="Illustration: a 16:9 game in the middle of a 21:9 screen, with the empty sides filled by a soft, blurred glow that continues the picture" width="100%">
+</p>
 
-Fills the empty canvas around a source (for example a 16:9 game on a 21:9 canvas) with a soft, mirrored glow of the
-source's own edges, and optionally expands SDR games to HDR. Windows, OBS Studio 30.1 or newer.
+<p align="center">
+  <a href="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/wajihrsiddiqui/ultrawide-ambient-blur?sort=semver&label=download"></a>
+  <img alt="OBS Studio 33 or newer" src="https://img.shields.io/badge/OBS%20Studio-33%2B-302e31?logo=obsstudio&logoColor=white">
+  <img alt="Windows 10 and 11, 64-bit" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4">
+  <img alt="HDR: Rec. 2100 PQ" src="https://img.shields.io/badge/HDR-Rec.%202100%20PQ-8a2be2">
+  <a href="LICENSE"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>
+</p>
+
+**Ambient Edge Blur** is a free OBS Studio plugin for anyone who shows a 16:9 game on an ultrawide (21:9) canvas.
+Instead of black bars, the empty sides fill with a soft glow that continues the colours at the edges of your game,
+like bias lighting behind a TV. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR
+when OBS outputs HDR.
+
+<!-- MEDIA: put a before/after screenshot or a short demo GIF here (see docs/media/README.md), then remove these
+comment markers.
+<p align="center">
+  <img src="docs/media/before-after.jpg" alt="Before and after: black bars on the left, Ambient Edge Blur on the right" width="100%">
+</p>
+-->
+
+## Features
+
+- **Follows your game anywhere.** Move, resize, rotate, flip or crop the source and the glow follows instantly, even
+  inside groups.
+- **Two looks.** *Mirror* reflects the picture at its edges. *Stretch* spreads the strip next to each edge across the
+  empty space, like the side walls of a ScreenX cinema, so movement in the glow runs the same way as in the game.
+- **Light on your GPU.** A Dual Kawase blur costs about 0.15 ms per frame at 3440×1440 on an RTX 5080, under 1% of a
+  60 fps frame.
+- **HDR from start to finish.** Everything runs in 16-bit linear light, so 10-bit HDR (Rec. 2100 PQ) stays intact.
+  SDR to HDR lifts highlights up to your display's peak brightness without shifting colours.
+- **Overlays stay sharp.** The glow sits behind the whole scene, so webcams, alerts and text draw on top of it.
+- **Works with any video source:** game capture, window and display capture, and capture cards for consoles.
+
+## What's included
 
 | Filter | Add it to | What it does |
 |---|---|---|
-| **Ambient Edge Blur** | the **scene** (or a group) | Mirrors the chosen source's edges outward, blurs them (Dual Kawase) and draws the result behind the scene. Follows the source's position, scale, rotation, flip, crop and Crop to Bounding Box as you change them. |
-| **SDR to HDR (Inverse Tone Mapping)** | the **game capture** | When OBS outputs HDR, keeps shadows and mid-tones at Paper White and expands highlights up to Peak Brightness. |
+| **Ambient Edge Blur** | the **scene** (or a group) | Extends the chosen source past its edges, blurs it and draws it behind the scene. |
+| **SDR to HDR (Inverse Tone Mapping)** | the **game source** | When OBS outputs HDR, keeps shadows and mid-tones at Paper White and lifts highlights up to Peak Brightness. |
 
-Measured cost on an RTX 5080, 3440×1440 HDR canvas, default settings: about **0.14 ms of GPU time per frame**.
-Turn on *Diagnostics → Measure GPU time* to see the figure for your machine.
+## Requirements
 
-## Setting it up in OBS
+- Windows 10 or 11, 64-bit
+- OBS Studio 33 or newer (for OBS 30.1 to 32, [build it from source](#building-from-source))
+- Any graphics card that runs OBS
+- For HDR: an HDR display, and OBS set to HDR (see the [HDR guide](docs/hdr-guide.md))
 
-1. **HDR output (optional):** in *Settings → Advanced → Video* set Color Format to **P010** and Color Space to
-   **Rec. 2100 (PQ)**. Set **SDR White Level** to the same value as the filter's Paper White so overlays and other SDR
-   sources match the game's mid-tones.
-2. **SDR to HDR:** right-click the game capture → *Filters* → add **SDR to HDR (Inverse Tone Mapping)**.
-3. **Ambient Edge Blur:** right-click the **scene** in the Scenes dock → *Filters* → add **Ambient Edge Blur**. It
-   selects your game capture automatically; change *Source to Extend* if needed.
+## Install
 
-A filter on the game capture itself cannot draw outside the game's own rectangle, which is why the ambient filter goes
-on the scene.
+1. Download `ambient-edge-blur-<version>-windows-x64.zip` from the
+   [latest release](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/releases/latest).
+2. Close OBS.
+3. Open the ZIP and drag the **ambient-edge-blur** folder into `C:\ProgramData\obs-studio\plugins`. ProgramData is
+   hidden by default, so paste that path into File Explorer's address bar, and create the `plugins` folder if it isn't
+   there. You should end up with `C:\ProgramData\obs-studio\plugins\ambient-edge-blur\ambient-edge-blur.dll`.
+4. Start OBS. Both filters now appear when you add a filter.
 
-### Ambient Edge Blur settings
+To uninstall, close OBS and delete that `ambient-edge-blur` folder.
 
-| Setting | Default | Range | Effect |
+> [!NOTE]
+> The plugin isn't code-signed. If Windows **Smart App Control** is on, Windows blocks unsigned plugins and OBS starts
+> without it.
+
+## Quick start
+
+1. **Canvas:** in *Settings → Video*, set **Base (Canvas) Resolution** to your ultrawide resolution, for example
+   3440×1440.
+2. **Your game:** add a *Game Capture* (or *Window Capture*, or *Video Capture Device* for a console), then right-click
+   it → *Transform → Fit to screen* (Ctrl+F) to centre it at full height.
+3. **The glow:** right-click the **scene** in the *Scenes* dock → *Filters* → **+** → **Ambient Edge Blur**. It picks
+   your game automatically.
+4. **HDR (optional):** add **SDR to HDR (Inverse Tone Mapping)** to the game source and switch OBS to HDR, as the
+   [HDR guide](docs/hdr-guide.md) describes.
+
+Keep the game as the bottom source with nothing solid underneath it: the glow fills the empty, transparent canvas.
+
+> [!TIP]
+> The glow filter goes on the **scene**, not on the game. A filter on a source can't draw outside that source.
+
+Each filter shows a status line at the top of its settings that says whether it's working, or what to change.
+
+## Settings
+
+### Ambient Edge Blur
+
+| Setting | Default | Range | What it does |
 |---|---|---|---|
-| Source to Extend | automatic | items in the scene | The source whose edges are extended (items inside groups work too). |
-| Edge Style | Mirror | Mirror, Stretch | How the picture continues past its edges. **Mirror** reflects it: the most detail, but movement near an edge runs the opposite way in the glow. **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. |
-| Stretch Source | 10 % | 0–50 % | Stretch only: how much of the picture, inward from each edge, is stretched across the empty space. 0 % repeats only the outermost pixels. |
-| Blur Radius | 320 px | 0–1024 px | Blur size: twice the standard deviation of the equivalent Gaussian blur. |
-| Blur Spread | 1024 px | 0–8192 px | How far beyond the edges the glow reaches before it has faded out. |
-| Edge Feathering | 32 px | 0–512 px | Gradient just inside the source's edge that dissolves the sharp picture into the glow. Edges on the canvas border are never feathered. |
-| Glow Brightness | 100 % | 0–100 % | Brightness of the glow compared with the picture's edges. |
-| Measure GPU time | off | | Writes the filter's GPU time to the OBS log every 10 seconds and shows it in the properties. |
+| Source to Extend | picked for you | sources in the scene | The source the glow comes from. Sources inside groups work too. |
+| Edge Style | Mirror | Mirror, Stretch | **Mirror** reflects the picture at its edges: the most detail, but movement near an edge runs the opposite way in the glow. **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. |
+| Stretch Source | 10% | 0–50% | Stretch only: how much of the picture, inward from each edge, is stretched. 0% repeats just the outermost pixels. |
+| Blur Radius | 320 px | 0–1024 px | How soft the glow is (twice the standard deviation of the equivalent Gaussian blur). |
+| Blur Spread | 1024 px | 0–8192 px | How far the glow reaches before it fades out. |
+| Edge Feathering | 32 px | 0–512 px | How gradually the picture's edge melts into the glow. Edges touching the canvas border are never feathered, so HUD rows stay sharp. |
+| Glow Brightness | 100% | 0–100% | Dims the glow without touching the picture. |
+| Measure GPU time | off | | Writes the filter's GPU time to the OBS log every 10 seconds and shows it in the settings. |
 
-### SDR to HDR settings
+### SDR to HDR (Inverse Tone Mapping)
 
-| Setting | Default | Range | Effect |
+| Setting | Default | Range | What it does |
 |---|---|---|---|
-| HDR Peak Brightness | 1000 nits | 100–10000 nits | Where SDR 100 % white lands. Match your display's peak brightness. |
-| SDR Paper White | 200 nits | 50–1000 nits | Brightness of shadows and mid-tones. |
+| HDR Peak Brightness | 1000 nits | 100–10 000 | How bright the brightest parts of the SDR picture get. Set it to your display's peak. |
+| SDR Paper White | 300 nits | 50–1000 | How bright everything else is. Match it to OBS's SDR White Level. |
 
-### Good to know
+## Guides
 
-- The glow sits **behind** everything in the scene and fills transparent canvas. An opaque background source covers
-  it; overlays outside the game stay sharp on top of it.
-- An overlay that straddles the game's edge is feathered together with the game.
-- **HDR and cropped items:** OBS draws a scene item that is cropped, uses *Scale Filtering* or a non-default blend mode
-  through an SDR intermediate texture, which would tone-map HDR back to SDR. *SDR to HDR* detects this, passes the
-  source through and shows a warning. To keep HDR, crop with a **Crop/Pad** filter placed above *SDR to HDR*, set
-  *Scale Filtering* to **Disable** and use the **Normal** blend mode.
+- **[HDR setup and tuning](docs/hdr-guide.md):** OBS's HDR settings, choosing Peak Brightness and Paper White,
+  recording in HDR, and sharing HDR on Discord, streams and screenshots without it looking blown out.
+- **[Consoles and capture cards](docs/capture-cards.md):** a walkthrough with a Nintendo Switch 2 and an Elgato 4K S,
+  covering colour range, resolution, sound and smooth play-through.
+- **[Troubleshooting](docs/troubleshooting.md):** the plugin doesn't show up, there's no glow, the picture is washed
+  out, frames stutter, and more.
+- **[How it works](docs/how-it-works.md):** the rendering pipeline, the maths and the tests behind it.
 
-## Building
+## Performance
 
-Requirements: Windows 10/11 x64, an installed OBS Studio (30.1+), Visual Studio 2022 or 2026 with the
-*Desktop development with C++* workload, and CMake 3.26+. The build uses the newest Visual Studio installed (OBS 33 is
-itself built with Visual Studio 2026). It finds the installed OBS, downloads the libobs headers for exactly that version
-(cached in `.deps/`) and generates the import library from your `obs.dll`. After an OBS update it reconfigures itself on
-the next build.
+| Setup | GPU time per frame |
+|---|---|
+| 3440×1440 HDR canvas, default settings, RTX 5080 | 0.15 ms on average |
+
+To see the figure for your own machine, turn on *Diagnostics → Measure GPU time* in the filter's settings.
+
+## Building from source
+
+You need Visual Studio 2022 or 2026 with the *Desktop development with C++* workload, CMake 3.26 or newer, and an
+installed OBS Studio 30.1 or newer. No OBS SDK is needed: the build reads your installed OBS, downloads the matching
+headers and compiles against that exact version.
 
 ```powershell
-cmake --preset default
+git clone https://github.com/wajihrsiddiqui/ultrawide-ambient-blur.git
+cd ultrawide-ambient-blur
+cmake --preset default                          # uses the newest Visual Studio installed
 cmake --build --preset release
-ctest --preset release                          # unit tests + headless OBS integration test
-cmake --install build/default --config Release  # -> %ProgramData%\obs-studio\plugins\ambient-edge-blur
+ctest --preset release                          # unit tests + a headless OBS integration test
+cmake --install build/default --config Release  # installs into C:\ProgramData\obs-studio\plugins
 ```
 
-- **VS Code:** with the CMake Tools extension, choose the *Windows x64 (newest Visual Studio)* configure preset.
-- **ZIP for sharing:** run `cpack -C Release` inside `build/default`, then extract the archive into
-  `%ProgramData%\obs-studio\plugins`.
+- **Release ZIP:** run `cpack -C Release` inside `build/default`.
 - **Debugging:** open `build/default/ambient-edge-blur.sln` and press F5. Visual Studio starts your installed OBS with
-  the freshly built plugin (through `OBS_PLUGINS_PATH`), so nothing needs installing. Remove any installed copy first so
-  OBS doesn't see the plugin twice.
-- **Plugin layout:** builds for OBS 33+ use OBS's modern plugin layout (`<plugin>\<plugin>.dll` plus `<plugin>\data`,
-  with a `manifest.json` for the Plugin Manager); builds for older OBS use the legacy `bin\64bit` layout.
-- **Windows Smart App Control** blocks unsigned, self-built binaries, including this plugin inside OBS. Either turn it
-  off or sign the binaries with a publicly trusted code-signing certificate.
+  the fresh build, so nothing needs installing. Remove any installed copy first, so OBS doesn't load the plugin twice.
+- **VS Code:** with the CMake Tools extension, choose the *Windows x64 (newest Visual Studio)* preset.
+- **Older OBS:** builds for OBS 32 and earlier use OBS's legacy plugin layout automatically.
 
-## Tests
-
-- `tests/unit-tests.cpp`: blur-size schedule, the inverse tone mapping curve (continuity, monotonicity, exact peak),
-  scene-item geometry and the reproduction of OBS's Crop to Bounding Box math.
-- `tests/obs-host-test.cpp`: starts libobs from your OBS installation with no OBS window (Direct3D 11), loads the plugin
-  through OBS 33's own plugin discovery, renders scenes and checks pixels in SDR and HDR, measures GPU time (must be
-  under 1 ms) and fails on logged errors or leaked allocations. Set `AEB_TEST_DUMP_DIR` to a folder to also save the
-  rendered frames as BMP files.
-
-## Source layout
-
-| Path | Contents |
+| Folder | Contents |
 |---|---|
-| `src/` | Both filters, plus math headers with no OBS dependency (`kawase-plan.hpp`, `tonemap-math.hpp`, `item-geometry.hpp`) |
-| `data/effects/` | Shaders: `ambient-edge-blur.effect`, `sdr-to-hdr.effect` |
-| `data/locale/` | UI text |
-| `cmake/` | Build support for the installed OBS (`FindLocalOBS.cmake`, `obs-pe-tool.ps1`) and file templates |
-| `tests/` | Unit and integration tests |
+| `src/` | Both filters, plus math with no OBS dependency (`kawase-plan.hpp`, `tonemap-math.hpp`, `item-geometry.hpp`) |
+| `data/` | Shaders (`effects/`) and UI text (`locale/`) |
+| `cmake/` | Builds against your installed OBS without an SDK |
+| `packaging/` | Files shipped in the release ZIP |
+| `tests/` | Unit tests and the headless OBS integration test |
+| `docs/` | Guides and media |
+
+## Feedback and contributing
+
+Found a bug or have an idea? [Open an issue](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/issues/new/choose);
+the form asks for the details that help most. Pull requests are welcome too, but please run `ctest --preset release`
+first.
+
+## License
+
+Ambient Edge Blur is free software, licensed under the
+[GNU General Public License v2.0 or later](LICENSE), the same license as OBS Studio.
+
+Copyright © 2026 wajihrsiddiqui
+
+## Acknowledgements
+
+- [OBS Studio](https://obsproject.com) and its contributors.
+- The Dual Kawase blur, from Marius Bjørge's *Bandwidth-Efficient Rendering* (SIGGRAPH 2015).
+- HDR maths from SMPTE ST 2084 (PQ) and ITU-R BT.2100, BT.2390 and BT.2408.
+
+OBS Studio, Nintendo Switch, Elgato, Discord and ScreenX are trademarks of their respective owners. This project isn't
+affiliated with or endorsed by any of them.

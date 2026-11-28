@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SDR -> HDR (inverse tone mapping) source filter.
 //
 // Applied to an SDR capture source. While OBS outputs HDR (Rec. 2100 PQ or HLG) it expands the source with the curve
@@ -48,7 +49,7 @@ constexpr const char *kKeyWhiteLevel = "white_level_hint";
 constexpr double kDefaultPeak = 1000.0;
 constexpr double kMinPeak = 100.0;
 constexpr double kMaxPeak = 10000.0;
-constexpr double kDefaultPaperWhite = 200.0;
+constexpr double kDefaultPaperWhite = 300.0; // OBS's default SDR White Level, so the game matches other SDR sources
 constexpr double kMinPaperWhite = 50.0;
 constexpr double kMaxPaperWhite = 1000.0;
 

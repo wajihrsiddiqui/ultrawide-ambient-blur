@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Ambient Edge Blur filter.
 //
 // Why a scene filter: a filter on the capture source can only draw inside that source's bounds and does not know

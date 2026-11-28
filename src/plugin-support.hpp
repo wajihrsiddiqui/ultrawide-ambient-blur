@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Shared plugin infrastructure: logging, exception barriers for libobs callbacks, translation-safe text formatting,
 // effect loading and texture-unit hygiene.
 #pragma once

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SDR -> HDR inverse tone mapping
 //
 // Per-pixel implementation of the curve in src/tonemap-math.hpp (the unit-tested reference; keep them identical).

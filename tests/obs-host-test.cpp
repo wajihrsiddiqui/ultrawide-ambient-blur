@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Headless libobs integration test.
 //
 // Boots a real libobs (Direct3D 11, no frontend) from the installed OBS Studio, discovers the freshly built plugin the
@@ -676,9 +677,11 @@ void run_scenario(bool effects_present)
 
 		Capture frame = capture(scene_source, true);
 		check(frame.valid(), "HDR canvas captured");
-		const float white = 1000.0f / white_level, grey = 0.18f * 200.0f / white_level;
+		const float white = 1000.0f / white_level, grey = 0.18f * 300.0f / white_level;
 		check_pixel(frame, 1080, kMid, {white, white, white, 1}, 0.02f, "SDR white expands to Peak (1000 nits)");
-		check_pixel(frame, 2360, kMid, {grey, grey, grey, 1}, 0.02f, "18 % grey stays at Paper White scale (36 nits)");
+		check_pixel(frame, 2360, kMid, {grey, grey, grey, 1}, 0.02f, "18 % grey stays at Paper White scale (54 nits)");
+		check(read_text_property(itm, "white_level_hint").info_type == OBS_TEXT_INFO_NORMAL,
+		      "default Paper White matches OBS's default SDR White Level (no warning)");
 		const std::array<float, 4> glow = frame.at(430, kMid);
 		check(glow[0] > 2.5f && glow[3] > 0.95f,
 		      "ambient keeps HDR highlights (not crushed to SDR)" + fmt(" (%.3f)", glow[0]));
@@ -693,7 +696,7 @@ void run_scenario(bool effects_present)
 						0.18f * 80.0f / white_level, 1},
 			    0.03f, "Paper White 80: mid-tones follow it");
 		set_double(itm, "peak_brightness_nits", 1000.0);
-		set_double(itm, "paper_white_nits", 200.0);
+		set_double(itm, "paper_white_nits", 300.0);
 
 		// A cropped item is drawn through an SDR intermediate texture: no expansion, a warning, and an ambient
 		// that matches what the scene shows.

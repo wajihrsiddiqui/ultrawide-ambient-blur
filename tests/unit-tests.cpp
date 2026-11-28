@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Unit tests for the plugin's pure math: blur schedule, inverse tone mapping curve and scene-item geometry.
 // No libobs dependency; exits non-zero on failure.
 #include <array>

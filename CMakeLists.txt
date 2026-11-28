@@ -1,7 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 cmake_minimum_required(VERSION 3.26...4.5)
 
 project(ambient-edge-blur
-  VERSION 0.2.0
+  VERSION 1.0.0
   DESCRIPTION "Ambient edge blur and SDR-to-HDR inverse tone mapping filters for OBS Studio"
   HOMEPAGE_URL "https://github.com/wajihrsiddiqui/ultrawide-ambient-blur"
   LANGUAGES CXX)
@@ -170,6 +171,13 @@ install(TARGETS ${PROJECT_NAME} LIBRARY DESTINATION "${AEB_INSTALL_BIN_DIR}" COM
 install(FILES "$<TARGET_PDB_FILE:${PROJECT_NAME}>" DESTINATION "${AEB_INSTALL_BIN_DIR}" COMPONENT plugin)
 install(DIRECTORY data/ DESTINATION "${PROJECT_NAME}/data" COMPONENT plugin)
 install(FILES "${AEB_MANIFEST}" DESTINATION "${PROJECT_NAME}/data" COMPONENT plugin)
+
+# Shipped next to the plugin: the license (GPL binaries travel with it) and a short install note. A plugin built
+# against libobs X.Y loads in OBS X.Y and newer, so the note names the version this build was made with.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+" AEB_MIN_OBS_VERSION "${LocalOBS_VERSION}")
+configure_file(packaging/README.txt.in "${CMAKE_CURRENT_BINARY_DIR}/package/README.txt" @ONLY NEWLINE_STYLE CRLF)
+install(FILES LICENSE "${CMAKE_CURRENT_BINARY_DIR}/package/README.txt" DESTINATION "${PROJECT_NAME}"
+  COMPONENT plugin)
 
 # Redistributable archive: extract into %ProgramData%\obs-studio\plugins\.
 set(CPACK_GENERATOR ZIP)

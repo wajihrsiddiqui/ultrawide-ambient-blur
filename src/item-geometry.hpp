@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Scene-item geometry: where an item's visible content lands on the canvas, and the inverse mapping the shaders use.
 //
 // libobs draws a scene item by applying its draw_transform (row-vector matrix: content pixels -> canvas pixels) to

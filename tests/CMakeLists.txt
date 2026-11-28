@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Pure-math unit tests (no libobs).
 add_executable(aeb-unit-tests unit-tests.cpp)
 target_include_directories(aeb-unit-tests PRIVATE "${PROJECT_SOURCE_DIR}/src")

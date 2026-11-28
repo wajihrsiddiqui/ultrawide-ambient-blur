@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Module entry point: declares the OBS module and registers both filters.
 #include <obs-module.h>
 
