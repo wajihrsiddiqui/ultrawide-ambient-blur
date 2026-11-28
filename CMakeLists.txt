@@ -97,7 +97,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   "${AEB_GENERATED_DIR}/plugin.rc")
 
 target_include_directories(${PROJECT_NAME} PRIVATE src "${AEB_GENERATED_DIR}")
-target_link_libraries(${PROJECT_NAME} PRIVATE OBS::libobs)
+target_link_libraries(${PROJECT_NAME} PRIVATE OBS::libobs dxgi) # dxgi: HDR display detection for the presets
 aeb_apply_build_policy(${PROJECT_NAME})
 set_target_properties(${PROJECT_NAME} PROPERTIES PREFIX "")
 

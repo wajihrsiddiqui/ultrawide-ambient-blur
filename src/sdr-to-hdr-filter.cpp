@@ -24,13 +24,22 @@
 #include <obs-module.h>
 #include <graphics/vec4.h>
 
+#include <windows.h>
+#include <dxgi1_6.h>
+#include <wrl/client.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <iterator>
+#include <map>
+#include <set>
 #include <string>
+#include <vector>
 
 #include "obs-raii.hpp"
 #include "plugin-support.hpp"
@@ -45,6 +54,118 @@ constexpr const char *kKeyPeak = "peak_brightness_nits";
 constexpr const char *kKeyPaperWhite = "paper_white_nits";
 constexpr const char *kKeyStatus = "status";
 constexpr const char *kKeyWhiteLevel = "white_level_hint";
+constexpr const char *kKeyDisplay = "display_preset";
+
+// Display presets fill in Peak Brightness only: Paper White depends on the room and on OBS's SDR White Level, not on
+// the display. List values are "nits:<peak>", so detected displays and generic types share one format.
+constexpr const char *kNitsPrefix = "nits:";
+
+struct DisplayPreset {
+	const char *label_key;
+	int peak_nits;
+};
+
+constexpr DisplayPreset kDisplayPresets[] = {
+	{"SdrToHdr.Display.Oled400", 450},  {"SdrToHdr.Display.Oled1000", 1000}, {"SdrToHdr.Display.Lcd400", 400},
+	{"SdrToHdr.Display.Lcd600", 600},   {"SdrToHdr.Display.Lcd1000", 1000},
+};
+
+struct DetectedDisplay {
+	std::string name;
+	double peak_nits = 0.0;
+};
+
+[[nodiscard]] std::string narrow(const wchar_t *wide)
+{
+	const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+	if (bytes <= 1)
+		return {};
+	std::string out(static_cast<size_t>(bytes - 1), '\0');
+	WideCharToMultiByte(CP_UTF8, 0, wide, -1, out.data(), bytes, nullptr, nullptr);
+	return out;
+}
+
+// Monitor names as Windows shows them, keyed by GDI device name (\\.\DISPLAYn).
+[[nodiscard]] std::map<std::wstring, std::wstring> monitor_names()
+{
+	std::map<std::wstring, std::wstring> names;
+	UINT32 path_count = 0, mode_count = 0;
+	if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count, &mode_count) != ERROR_SUCCESS)
+		return names;
+	std::vector<DISPLAYCONFIG_PATH_INFO> paths(path_count);
+	std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
+	if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths.data(), &mode_count, modes.data(), nullptr) !=
+	    ERROR_SUCCESS)
+		return names;
+	paths.resize(path_count);
+	for (const DISPLAYCONFIG_PATH_INFO &path : paths) {
+		DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {};
+		source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+		source.header.size = sizeof(source);
+		source.header.adapterId = path.sourceInfo.adapterId;
+		source.header.id = path.sourceInfo.id;
+		DISPLAYCONFIG_TARGET_DEVICE_NAME target = {};
+		target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+		target.header.size = sizeof(target);
+		target.header.adapterId = path.targetInfo.adapterId;
+		target.header.id = path.targetInfo.id;
+		if (DisplayConfigGetDeviceInfo(&source.header) == ERROR_SUCCESS &&
+		    DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS && target.monitorFriendlyDeviceName[0])
+			names[source.viewGdiDeviceName] = target.monitorFriendlyDeviceName;
+	}
+	return names;
+}
+
+// Displays that currently run in HDR, with the peak brightness Windows reports for them (the EDID value, or the one
+// set with the Windows HDR Calibration app). UI thread only; cheap enough to run whenever the properties open.
+[[nodiscard]] std::vector<DetectedDisplay> hdr_displays()
+{
+	using Microsoft::WRL::ComPtr;
+	std::vector<DetectedDisplay> displays;
+	ComPtr<IDXGIFactory1> factory;
+	if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))
+		return displays;
+	const std::map<std::wstring, std::wstring> names = monitor_names();
+	std::set<std::wstring> seen; // an output can be listed under more than one adapter
+	ComPtr<IDXGIAdapter1> adapter;
+	for (UINT a = 0; factory->EnumAdapters1(a, &adapter) != DXGI_ERROR_NOT_FOUND; ++a) {
+		ComPtr<IDXGIOutput> output;
+		for (UINT o = 0; adapter->EnumOutputs(o, &output) != DXGI_ERROR_NOT_FOUND; ++o) {
+			ComPtr<IDXGIOutput6> output6;
+			DXGI_OUTPUT_DESC1 desc = {};
+			if (FAILED(output.As(&output6)) || FAILED(output6->GetDesc1(&desc)))
+				continue;
+			if (desc.ColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 || !(desc.MaxLuminance > 0.0f) ||
+			    !seen.insert(desc.DeviceName).second)
+				continue;
+			const auto name = names.find(desc.DeviceName);
+			displays.push_back({narrow(name != names.end() ? name->second.c_str() : desc.DeviceName),
+					    static_cast<double>(desc.MaxLuminance)});
+		}
+	}
+	return displays;
+}
+
+[[nodiscard]] std::string nits_value(double nits)
+{
+	return kNitsPrefix + std::to_string(static_cast<long long>(std::lround(nits)));
+}
+
+// UI thread: the Display list is an action, not a state. Choosing an entry fills in Peak Brightness and resets the
+// list, so later slider changes never disagree with what the list shows.
+bool display_chosen(obs_properties_t *, obs_property_t *, obs_data_t *settings) noexcept
+{
+	return guarded_value("display_chosen", false, [&] {
+		const char *const value = obs_data_get_string(settings, kKeyDisplay);
+		if (!value || std::strncmp(value, kNitsPrefix, std::strlen(kNitsPrefix)) != 0)
+			return false;
+		const double nits = std::strtod(value + std::strlen(kNitsPrefix), nullptr);
+		if (std::isfinite(nits) && nits > 0.0)
+			obs_data_set_double(settings, kKeyPeak, std::clamp(std::round(nits), 100.0, 10000.0));
+		obs_data_set_string(settings, kKeyDisplay, "");
+		return true; // refresh the view so the slider shows the new value
+	});
+}
 
 constexpr double kDefaultPeak = 1000.0;
 constexpr double kMinPeak = 100.0;
@@ -157,6 +278,7 @@ public:
 	{
 		obs_data_set_default_double(settings, kKeyPeak, kDefaultPeak);
 		obs_data_set_default_double(settings, kKeyPaperWhite, kDefaultPaperWhite);
+		obs_data_set_default_string(settings, kKeyDisplay, "");
 	}
 
 	// Deferred to the graphics thread by libobs (OBS_SOURCE_VIDEO), so it never races render().
@@ -221,6 +343,19 @@ public:
 			obs_property_t *const p = obs_properties_add_text(root, kKeyStatus, status.c_str(), OBS_TEXT_INFO);
 			obs_property_text_set_info_type(p, type);
 		}
+
+		obs_property_t *const display = obs_properties_add_list(root, kKeyDisplay, text("SdrToHdr.Display"),
+									OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+		obs_property_set_long_description(display, text("SdrToHdr.Display.Tooltip"));
+		obs_property_list_add_string(display, text("SdrToHdr.Display.Choose"), "");
+		for (const DetectedDisplay &detected : hdr_displays()) {
+			const std::string label = format_text(text("SdrToHdr.Display.Detected"),
+							      {detected.name, nits_text(detected.peak_nits)});
+			obs_property_list_add_string(display, label.c_str(), nits_value(detected.peak_nits).c_str());
+		}
+		for (const DisplayPreset &preset : kDisplayPresets)
+			obs_property_list_add_string(display, text(preset.label_key), nits_value(preset.peak_nits).c_str());
+		obs_property_set_modified_callback(display, &display_chosen);
 
 		obs_property_t *const peak = obs_properties_add_float_slider(root, kKeyPeak, text("SdrToHdr.PeakBrightness"),
 									     kMinPeak, kMaxPeak, 10.0);

@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/wajihrsiddiqui/ultrawide-ambient-blur?sort=semver&label=download"></a>
+  <a href="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/actions/workflows/build.yml/badge.svg"></a>
   <img alt="OBS Studio 33 or newer" src="https://img.shields.io/badge/OBS%20Studio-33%2B-302e31?logo=obsstudio&logoColor=white">
   <img alt="Windows 10 and 11, 64-bit" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4">
   <img alt="HDR: Rec. 2100 PQ" src="https://img.shields.io/badge/HDR-Rec.%202100%20PQ-8a2be2">
@@ -28,6 +29,8 @@ comment markers.
   inside groups.
 - **Two looks.** *Mirror* reflects the picture at its edges. *Stretch* spreads the strip next to each edge across the
   empty space, like the side walls of a ScreenX cinema, so movement in the glow runs the same way as in the game.
+- **One-click presets.** Ready-made looks (Balanced, Subtle, Bias lighting, ScreenX-style), and HDR settings for
+  common displays, including your own HDR monitors, detected by name with their peak brightness.
 - **Light on your GPU.** A Dual Kawase blur costs about 0.15 ms per frame at 3440×1440 on an RTX 5080, under 1% of a
   60 fps frame.
 - **HDR from start to finish.** Everything runs in 16-bit linear light, so 10-bit HDR (Rec. 2100 PQ) stays intact.
@@ -72,7 +75,7 @@ To uninstall, close OBS and delete that `ambient-edge-blur` folder.
 2. **Your game:** add a *Game Capture* (or *Window Capture*, or *Video Capture Device* for a console), then right-click
    it → *Transform → Fit to screen* (Ctrl+F) to centre it at full height.
 3. **The glow:** right-click the **scene** in the *Scenes* dock → *Filters* → **+** → **Ambient Edge Blur**. It picks
-   your game automatically.
+   your game automatically. Try the **Preset** list for a ready-made look.
 4. **HDR (optional):** add **SDR to HDR (Inverse Tone Mapping)** to the game source and switch OBS to HDR, as the
    [HDR guide](docs/hdr-guide.md) describes.
 
@@ -90,6 +93,7 @@ Each filter shows a status line at the top of its settings that says whether it'
 | Setting | Default | Range | What it does |
 |---|---|---|---|
 | Source to Extend | picked for you | sources in the scene | The source the glow comes from. Sources inside groups work too. |
+| Preset | | Balanced, Subtle, Bias lighting, ScreenX-style | Fills in the settings below with a ready-made look. See [Recommended settings](docs/presets.md). |
 | Edge Style | Mirror | Mirror, Stretch | **Mirror** reflects the picture at its edges: the most detail, but movement near an edge runs the opposite way in the glow. **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. |
 | Stretch Source | 10% | 0–50% | Stretch only: how much of the picture, inward from each edge, is stretched. 0% repeats just the outermost pixels. |
 | Blur Radius | 320 px | 0–1024 px | How soft the glow is (twice the standard deviation of the equivalent Gaussian blur). |
@@ -102,11 +106,14 @@ Each filter shows a status line at the top of its settings that says whether it'
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
+| Display | | your HDR monitors, common display types | Fills in Peak Brightness for your display. Your HDR monitors are listed by name with the peak Windows reports. |
 | HDR Peak Brightness | 1000 nits | 100–10 000 | How bright the brightest parts of the SDR picture get. Set it to your display's peak. |
 | SDR Paper White | 300 nits | 50–1000 | How bright everything else is. Match it to OBS's SDR White Level. |
 
 ## Guides
 
+- **[Recommended settings](docs/presets.md):** what each preset does, plus suggestions by monitor (21:9, 32:9, OLED,
+  LCD) and by use (streaming, playing through OBS, competitive, cinematic, retro games).
 - **[HDR setup and tuning](docs/hdr-guide.md):** OBS's HDR settings, choosing Peak Brightness and Paper White,
   recording in HDR, and sharing HDR on Discord, streams and screenshots without it looking blown out.
 - **[Consoles and capture cards](docs/capture-cards.md):** a walkthrough with a Nintendo Switch 2 and an Elgato 4K S,
@@ -143,6 +150,9 @@ cmake --install build/default --config Release  # installs into C:\ProgramData\o
   the fresh build, so nothing needs installing. Remove any installed copy first, so OBS doesn't load the plugin twice.
 - **VS Code:** with the CMake Tools extension, choose the *Windows x64 (newest Visual Studio)* preset.
 - **Older OBS:** builds for OBS 32 and earlier use OBS's legacy plugin layout automatically.
+- **Releases** are built by [GitHub Actions](.github/workflows/build.yml) against the latest OBS release, with the
+  Visual Studio 2022 compiler that OBS itself uses, so the plugin never needs a newer Visual C++ runtime than OBS.
+  Pushing a version tag such as `v1.0.0` creates a draft release with the ZIP attached.
 
 | Folder | Contents |
 |---|---|

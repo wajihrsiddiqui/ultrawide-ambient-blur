@@ -430,6 +430,45 @@ void set_int(obs_source_t *source, const char *key, long long value)
 	obs_data_release(settings);
 }
 
+// What OBS's properties view does when the user picks an entry in a list: store the value, run the property's
+// modified callback, then update the source. Returns whether the callback asked for the view to refresh.
+bool choose(obs_source_t *source, const char *key, const char *value)
+{
+	obs_properties_t *const props = obs_source_properties(source);
+	obs_data_t *const settings = obs_source_get_settings(source);
+	obs_data_set_string(settings, key, value);
+	obs_property_t *const property = obs_properties_get(props, key);
+	const bool refresh = property && obs_property_modified(property, settings);
+	obs_source_update(source, nullptr);
+	obs_data_release(settings);
+	obs_properties_destroy(props);
+	return refresh;
+}
+
+double setting_double(obs_source_t *source, const char *key)
+{
+	obs_data_t *const settings = obs_source_get_settings(source);
+	const double value = obs_data_get_double(settings, key);
+	obs_data_release(settings);
+	return value;
+}
+
+long long setting_int(obs_source_t *source, const char *key)
+{
+	obs_data_t *const settings = obs_source_get_settings(source);
+	const long long value = obs_data_get_int(settings, key);
+	obs_data_release(settings);
+	return value;
+}
+
+std::string setting_string(obs_source_t *source, const char *key)
+{
+	obs_data_t *const settings = obs_source_get_settings(source);
+	std::string value = obs_data_get_string(settings, key);
+	obs_data_release(settings);
+	return value;
+}
+
 void set_pattern(obs_source_t *source, int pattern)
 {
 	obs_data_t *const settings = obs_data_create();
@@ -490,11 +529,43 @@ void run_scenario(bool effects_present)
 
 	// --- Properties and status -------------------------------------------------------------------------------
 	check_properties(ambient,
-			 {"status", "target_source", "edge_style", "stretch_source", "blur_radius", "blur_spread",
+			 {"status", "target_source", "preset", "edge_style", "stretch_source", "blur_radius", "blur_spread",
 			  "edge_feathering", "glow_brightness", "measure_gpu_time", "gpu_stats", "refresh"},
 			 "ambient");
 	check(target_listed(ambient, obs_source_get_uuid(game)), "ambient: target list contains the game source");
-	check_properties(itm, {"status", "peak_brightness_nits", "paper_white_nits", "white_level_hint"}, "SDR->HDR");
+	check_properties(itm, {"status", "display_preset", "peak_brightness_nits", "paper_white_nits", "white_level_hint"},
+			 "SDR->HDR");
+
+	// --- Presets: picking a list entry fills in the settings and resets the list ---------------------------------
+	check(choose(ambient, "preset", "screenx"), "Preset: choosing a look asks the view to refresh");
+	check(setting_int(ambient, "edge_style") == 1 && setting_double(ambient, "stretch_source") == 8.0 &&
+		      setting_double(ambient, "blur_radius") == 160.0 && setting_double(ambient, "blur_spread") == 4096.0 &&
+		      setting_double(ambient, "edge_feathering") == 48.0 && setting_double(ambient, "glow_brightness") == 90.0,
+	      "Preset: ScreenX-style fills in its settings");
+	check(setting_string(ambient, "preset").empty(), "Preset: the list resets after use");
+	check(setting_string(ambient, "target_source") == obs_source_get_uuid(game), "Preset: the target is kept");
+	check(choose(ambient, "preset", "balanced"), "Preset: Balanced applies");
+	check(setting_int(ambient, "edge_style") == 0 && setting_double(ambient, "stretch_source") == 10.0 &&
+		      setting_double(ambient, "blur_radius") == 320.0 && setting_double(ambient, "blur_spread") == 1024.0 &&
+		      setting_double(ambient, "edge_feathering") == 32.0 && setting_double(ambient, "glow_brightness") == 100.0,
+	      "Preset: Balanced restores the defaults");
+	{
+		obs_properties_t *const props = obs_source_properties(itm);
+		obs_property_t *const display = obs_properties_get(props, "display_preset");
+		const size_t entries = display ? obs_property_list_item_count(display) : 0;
+		check(entries >= 6, "Display: the list offers the display types (" + std::to_string(entries) + " entries)");
+		for (size_t i = 1; i < entries; ++i)
+			std::printf("  display entry: %s -> %s\n", obs_property_list_item_name(display, i),
+				    obs_property_list_item_string(display, i));
+		obs_properties_destroy(props);
+	}
+	check(choose(itm, "display_preset", "nits:600"), "Display: choosing a display asks the view to refresh");
+	check(setting_double(itm, "peak_brightness_nits") == 600.0 && setting_double(itm, "paper_white_nits") == 300.0,
+	      "Display: sets Peak Brightness and leaves Paper White alone");
+	check(setting_string(itm, "display_preset").empty(), "Display: the list resets after use");
+	check(!choose(itm, "display_preset", "nits:abc") || setting_double(itm, "peak_brightness_nits") == 600.0,
+	      "Display: a malformed value changes nothing");
+	set_double(itm, "peak_brightness_nits", 1000.0);
 	const PropertySnapshot status = read_text_property(ambient, "status");
 	std::printf("ambient status: %s\n", status.description.c_str());
 	check(status.info_type == (effects_present ? OBS_TEXT_INFO_NORMAL : OBS_TEXT_INFO_ERROR),

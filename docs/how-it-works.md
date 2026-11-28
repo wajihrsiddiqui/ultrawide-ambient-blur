@@ -133,7 +133,16 @@ OBS for Windows ships no headers or import library, so the build makes its own f
 - **Unit tests** (5,500+ checks) cover the blur plan, the PQ and SDR to HDR curves (exact peak, untouched mid-tones,
   monotonic, smooth at the knee), and the geometry: inverse maps under rotation and flips, Crop to Bounding Box, bar
   depths and feathering rules.
-- **Integration test** (76 checks) starts OBS's own libobs with no window, on Direct3D 11, and loads the plugin
+- **Integration test** (89 checks) starts OBS's own libobs with no window, on Direct3D 11, and loads the plugin
   through OBS's plugin discovery. It renders scenes with a test-pattern source and checks pixels in SDR and HDR:
   tracking, rotation, cropping, spread, feathering, both edge styles, glow brightness and the HDR expansion values. It
-  also measures GPU time (it must stay under 1 ms) and fails on leaked memory or unexpected errors in the log.
+  applies the presets the way OBS's settings window does, measures GPU time (it must stay under 1 ms), and fails on
+  leaked memory or unexpected errors in the log.
+- **GitHub Actions** builds every push against OBS's official release download (only `obs.dll` is needed) with the
+  Visual Studio 2022 compiler that OBS itself uses, runs the unit tests, and turns version tags into draft releases.
+
+## Presets
+
+Both preset lists are actions rather than settings. Choosing an entry fills in the sliders and then resets the list,
+so the list never claims a preset that you've since tweaked. The Display list also enumerates the monitors that
+currently run in HDR (DXGI), names them the way Windows does, and offers the peak brightness each one reports.

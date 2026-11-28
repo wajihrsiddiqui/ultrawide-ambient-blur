@@ -70,6 +70,7 @@ constexpr const char *kKeyEdgeFeather = "edge_feathering";
 constexpr const char *kKeyEdgeStyle = "edge_style";
 constexpr const char *kKeyStretchSource = "stretch_source";
 constexpr const char *kKeyGlowBrightness = "glow_brightness";
+constexpr const char *kKeyPreset = "preset";
 constexpr const char *kKeyMeasureGpu = "measure_gpu_time";
 constexpr const char *kKeyStatus = "status";
 constexpr const char *kKeyDiagnostics = "diagnostics";
@@ -91,6 +92,25 @@ constexpr double kMaxGlowBrightness = 100.0;
 enum class EdgeStyle : int {
 	Mirror = 0,  // reflection: the most detail, but movement near an edge runs the opposite way in the glow
 	Stretch = 1, // ScreenX-style: the band next to each edge is spread across the bar, keeping its orientation
+};
+
+// Ready-made looks offered by the Preset list. Choosing one fills in every look setting (not the target).
+struct LookPreset {
+	const char *id;
+	const char *label_key;
+	EdgeStyle edge_style;
+	double stretch_source, blur_radius, blur_spread, edge_feathering, glow_brightness;
+};
+
+constexpr LookPreset kLookPresets[] = {
+	{"balanced", "AmbientEdgeBlur.Preset.Balanced", EdgeStyle::Mirror, kDefaultStretchSource, kDefaultBlurRadius,
+	 kDefaultSpread, kDefaultFeather, kDefaultGlowBrightness},
+	// Dim, very soft and fading out before the screen edge: little distraction, and less OLED auto-dimming.
+	{"subtle", "AmbientEdgeBlur.Preset.Subtle", EdgeStyle::Mirror, kDefaultStretchSource, 512.0, 600.0, 24.0, 60.0},
+	// The outermost pixels repeated and heavily blurred: smooth bands of colour, like LED strips behind a screen.
+	{"bias", "AmbientEdgeBlur.Preset.BiasLighting", EdgeStyle::Stretch, 0.0, 384.0, 2048.0, 32.0, 80.0},
+	// A recognisable, lightly blurred continuation of the scene that stays bright to the screen edge.
+	{"screenx", "AmbientEdgeBlur.Preset.ScreenX", EdgeStyle::Stretch, 8.0, 160.0, 4096.0, 48.0, 90.0},
 };
 
 constexpr uint32_t kMaxTextureExtent = 16384; // D3D11 feature level 11 limit
@@ -685,6 +705,7 @@ public:
 		obs_data_set_default_int(settings, kKeyEdgeStyle, static_cast<long long>(EdgeStyle::Mirror));
 		obs_data_set_default_double(settings, kKeyStretchSource, kDefaultStretchSource);
 		obs_data_set_default_double(settings, kKeyGlowBrightness, kDefaultGlowBrightness);
+		obs_data_set_default_string(settings, kKeyPreset, "");
 		obs_data_set_default_bool(settings, kKeyMeasureGpu, false);
 	}
 
@@ -841,6 +862,14 @@ public:
 		else
 			obs_property_list_add_string(target, text("AmbientEdgeBlur.Target.None"), "");
 
+		obs_property_t *const preset = obs_properties_add_list(root, kKeyPreset, text("AmbientEdgeBlur.Preset"),
+								       OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+		obs_property_set_long_description(preset, text("AmbientEdgeBlur.Preset.Tooltip"));
+		obs_property_list_add_string(preset, text("AmbientEdgeBlur.Preset.Choose"), "");
+		for (const LookPreset &look : kLookPresets)
+			obs_property_list_add_string(preset, text(look.label_key), look.id);
+		obs_property_set_modified_callback(preset, &AmbientEdgeBlurFilter::preset_chosen);
+
 		obs_property_t *const style = obs_properties_add_list(root, kKeyEdgeStyle, text("AmbientEdgeBlur.EdgeStyle"),
 								      OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
 		obs_property_set_long_description(style, text("AmbientEdgeBlur.EdgeStyle.Tooltip"));
@@ -897,6 +926,30 @@ public:
 	}
 
 private:
+	// UI thread: the Preset list is an action, not a state. Choosing a look fills in its settings and resets the list,
+	// so later slider changes never disagree with what the list shows. libobs also calls this whenever the properties
+	// are (re)built; with the list reset, those calls do nothing.
+	static bool preset_chosen(obs_properties_t *, obs_property_t *, obs_data_t *settings) noexcept
+	{
+		return guarded_value("preset_chosen", false, [&] {
+			const char *const id = obs_data_get_string(settings, kKeyPreset);
+			if (!id || !*id)
+				return false;
+			for (const LookPreset &look : kLookPresets) {
+				if (std::strcmp(look.id, id) != 0)
+					continue;
+				obs_data_set_int(settings, kKeyEdgeStyle, static_cast<long long>(look.edge_style));
+				obs_data_set_double(settings, kKeyStretchSource, look.stretch_source);
+				obs_data_set_double(settings, kKeyBlurRadius, look.blur_radius);
+				obs_data_set_double(settings, kKeyBlurSpread, look.blur_spread);
+				obs_data_set_double(settings, kKeyEdgeFeather, look.edge_feathering);
+				obs_data_set_double(settings, kKeyGlowBrightness, look.glow_brightness);
+			}
+			obs_data_set_string(settings, kKeyPreset, "");
+			return true; // refresh the view so the sliders show the new values
+		});
+	}
+
 	// UI thread: Stretch Source only applies to the Stretch edge style.
 	static bool edge_style_changed(obs_properties_t *props, obs_property_t *, obs_data_t *settings) noexcept
 	{
