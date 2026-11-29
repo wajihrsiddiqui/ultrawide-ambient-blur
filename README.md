@@ -192,11 +192,10 @@ cmake --install build/default --config Release  # installs into C:\ProgramData\o
 | `tests/` | Unit tests, the headless OBS integration test, and `aeb-preview` |
 | `docs/` | Guides and media |
 
-## Feedback and contributing
+## Feedback
 
 Found a bug or have an idea? [Open an issue](https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/new/choose);
-the form asks for the details that help most. Pull requests are welcome too, but please run `ctest --preset release`
-first.
+the form asks for the details that help most.
 
 ## Share your settings
 
