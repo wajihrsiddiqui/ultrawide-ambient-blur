@@ -113,7 +113,20 @@ jobs:
           {
             echo "**Install:** close OBS, download \`ambient-edge-blur-${version}-windows-x64.zip\` below, and drag the \`ambient-edge-blur\` folder into \`C:\\ProgramData\\obs-studio\\plugins\`. Needs OBS Studio 33 or newer on Windows 10 or 11 (64-bit). The [README](https://github.com/${GITHUB_REPOSITORY}#readme) covers setup."
             echo
-            awk -v heading="## ${version}" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md
+            # This version's section of the changelog. The changelog wraps its lines, but GitHub shows every line
+            # break in release notes, so indented continuation lines are joined back onto their list item.
+            awk -v heading="## ${version}" '
+              index($0, heading) == 1 { found = 1; next }
+              found && /^## / { exit }
+              found {
+                if (buf != "" && $0 ~ /^[ \t]+[^ \t]/ && $0 !~ /^[ \t]+([-*+]|[0-9]+[.)])[ \t]/) {
+                  sub(/^[ \t]+/, ""); buf = buf " " $0; next
+                }
+                if (pending) print buf
+                buf = $0; pending = 1
+              }
+              END { if (pending) print buf }
+            ' CHANGELOG.md
           } > notes.md
           cat notes.md
 
