@@ -218,6 +218,6 @@ Copyright © 2026 wajihrsiddiqui
 - The Dual Kawase blur, from Marius Bjørge's *Bandwidth-Efficient Rendering* (SIGGRAPH 2015).
 - HDR maths from SMPTE ST 2084 (PQ) and ITU-R BT.2100, BT.2390 and BT.2408.
 
-OBS Studio, Nintendo Switch, The Legend of Zelda, Elgato, Discord and ScreenX are trademarks of their respective
+OBS Studio, Nintendo, The Legend of Zelda, Elgato, Discord, and ScreenX are trademarks of their respective
 owners. This project isn't affiliated with or endorsed by any of them. The screenshots show gameplay, captured to
 demonstrate the plugin; the game's images belong to their owners and aren't covered by this project's license.
