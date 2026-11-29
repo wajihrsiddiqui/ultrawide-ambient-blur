@@ -16,10 +16,16 @@ Instead of black bars, the empty sides fill with a softly blurred continuation o
 carry on past its edges. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR when
 OBS outputs HDR.
 
-<!-- MEDIA: put a before/after screenshot or a short demo GIF here (see docs/media/README.md), then remove these
-comment markers.
 <p align="center">
-  <img src="docs/media/before-after.jpg" alt="Before and after: black bars on the left, Ambient Edge Blur on the right" width="100%">
+  <img src="docs/media/before-after.jpg" alt="The same game frame twice on a 21:9 screen. Top: black bars on both sides. Bottom: with Ambient Edge Blur, the sides continue the sky, hills and grass as a soft blur." width="100%">
+</p>
+
+<p align="center"><sub>Nintendo Switch 2 gameplay at 2560×1440 on a 3440×1440 canvas, with the default look. More
+comparisons in <a href="docs/presets.md#screenx-style-or-seamless">Recommended settings</a>.</sub></p>
+
+<!-- MEDIA: a short demo GIF fits well here (see docs/media/README.md). Remove these comment markers once it's added.
+<p align="center">
+  <img src="docs/media/demo.gif" alt="Describe what the GIF shows" width="100%">
 </p>
 -->
 
@@ -187,5 +193,6 @@ Copyright © 2026 wajihrsiddiqui
 - The Dual Kawase blur, from Marius Bjørge's *Bandwidth-Efficient Rendering* (SIGGRAPH 2015).
 - HDR maths from SMPTE ST 2084 (PQ) and ITU-R BT.2100, BT.2390 and BT.2408.
 
-OBS Studio, Nintendo Switch, Elgato, Discord and ScreenX are trademarks of their respective owners. This project isn't
-affiliated with or endorsed by any of them.
+OBS Studio, Nintendo Switch, The Legend of Zelda, Elgato, Discord and ScreenX are trademarks of their respective
+owners. This project isn't affiliated with or endorsed by any of them. The screenshots show gameplay, captured to
+demonstrate the plugin; the game's images belong to their owners and aren't covered by this project's license.

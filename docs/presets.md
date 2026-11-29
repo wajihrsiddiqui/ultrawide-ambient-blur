@@ -33,6 +33,15 @@ over to the stretched strip further out. ScreenX-style shows more moving detail 
 looks more like one continuous image. Try both in motion. If you like Seamless but want more movement near the
 picture, lower Seam Blend to 25–35%. Raise it towards 100% for a calmer glow that mostly continues the edge colours.
 
+In the forest below, look at the bottom-right corner. ScreenX-style shows a pale second copy of the stone platform
+beside the picture, while Seamless continues the dark forest at the picture's edge. In the field, ScreenX-style puts
+pale haze from further inside the picture next to its edges, and Seamless carries the sky, tree line and grass
+straight out.
+
+![The same forest frame twice. Top, ScreenX-style: a pale copy of the stone platform appears in the empty space beside the picture's bottom-right corner. Bottom, Seamless: the empty space continues the dark forest at the picture's edge instead.](media/screenx-vs-seamless-forest.jpg)
+
+![The same field frame twice. Top, ScreenX-style: pale haze from further inside the picture sits beside its edges. Bottom, Seamless: the sky, tree line and grass continue straight out of the picture.](media/screenx-vs-seamless-field.jpg)
+
 ### SDR to HDR → Display
 
 Choosing a display fills in **HDR Peak Brightness**. It leaves Paper White alone, because that depends on your room
