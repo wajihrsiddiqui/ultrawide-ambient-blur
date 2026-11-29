@@ -11,15 +11,27 @@ plus suggestions for common monitors and uses.
 
 Choosing a preset fills in the settings below it; the source to extend stays as it is. Adjust anything afterwards.
 
-| Preset | Edge Style | Stretch Source | Blur Radius | Blur Spread | Edge Feathering | Glow Brightness | Good for |
-|---|---|---|---|---|---|---|---|
-| **Balanced** (the defaults) | Mirror | – | 320 px | 1024 px | 32 px | 100% | Everyday use |
-| **Subtle** | Mirror | – | 512 px | 600 px | 24 px | 60% | Competitive games, and OLEDs: less light means less automatic dimming |
-| **Bias lighting** | Stretch | 0% | 384 px | 2048 px | 32 px | 80% | Smooth bands of colour, like LED strips behind a screen |
-| **ScreenX-style** | Stretch | 8% | 160 px | 4096 px | 48 px | 90% | Cinematic and story games: the scene seems to continue onto the sides |
+| Preset | Edge Style | Stretch Source | Seam Blend | Blur Radius | Blur Spread | Edge Feathering | Glow Brightness | Good for |
+|---|---|---|---|---|---|---|---|---|
+| **ScreenX-style** (the defaults) | Stretch | 11% | 0% | 53 px | 1632 px | 87 px | 100% | The scene seems to carry on past its edges: a softly blurred continuation, not a haze |
+| **Seamless** | Stretch | 11% | 50% | 53 px | 1632 px | 87 px | 100% | The same, without a visible join beside the picture or objects appearing twice there |
+| **Subtle** | Stretch | 11% | 0% | 80 px | 600 px | 64 px | 60% | Competitive games, and OLEDs: less light means less automatic dimming |
+| **Ambient glow** | Mirror | – | – | 320 px | 1024 px | 32 px | 100% | A soft haze of the edge colours |
+| **Bias lighting** | Stretch | 0% | 0% | 384 px | 2048 px | 32 px | 80% | Smooth bands of colour, like LED strips behind a screen |
 
-The pixel values suit 1440p canvases. Blur Radius is measured in canvas pixels, so on a 2160-pixel-tall canvas use
-about 1.5× the values, and on a 1080-pixel-tall one about 0.75×.
+The pixel values suit 1440p canvases. They're measured in canvas pixels, so on a 2160-pixel-tall canvas use about
+1.5× the values, and on a 1080-pixel-tall one about 0.75×. The percentages work at any size.
+
+#### ScreenX-style or Seamless?
+
+Both stretch the strip next to each edge across the empty space, so movement in the glow runs the same way as in the
+game. On its own, that puts the strip's inner end right against the picture's edge. The two don't quite match, so a
+join shows beside the picture, and an object near the edge can appear a second time just outside it.
+
+**Seam Blend** fixes that. It starts the empty space with the picture's own edge, continued straight out, and hands
+over to the stretched strip further out. ScreenX-style shows more moving detail right beside the picture; Seamless
+looks more like one continuous image. Try both in motion. If you like Seamless but want more movement near the
+picture, lower Seam Blend to 25–35%. Raise it towards 100% for a calmer glow that mostly continues the edge colours.
 
 ### SDR to HDR → Display
 
@@ -71,11 +83,11 @@ Then set OBS's **SDR White Level** and Windows' **SDR content brightness** to th
 
 | Use | OBS video settings | Ambient Edge Blur | SDR to HDR |
 |---|---|---|---|
-| Streaming or recording for others (Twitch, YouTube, Discord) | Color Format NV12, Color Space Rec. 709 | Balanced or Subtle | Steps aside by itself |
-| Playing on your own HDR monitor through OBS | P010, Rec. 2100 (PQ); FPS 120 with a capture card | ScreenX-style or Balanced | A Display preset, Paper White matched to OBS |
+| Streaming or recording for others (Twitch, YouTube, Discord) | Color Format NV12, Color Space Rec. 709 | Seamless or ScreenX-style | Steps aside by itself |
+| Playing on your own HDR monitor through OBS | P010, Rec. 2100 (PQ); FPS 120 with a capture card | Seamless or ScreenX-style | A Display preset, Paper White matched to OBS |
 | Recording in HDR | P010, Rec. 2100 (PQ); an HEVC or AV1 encoder | Any | As above |
 | Competitive games | – | Subtle | – |
-| Cinematic and story games | – | ScreenX-style | – |
+| Cinematic and story games | – | Seamless | – |
 | Retro 4:3 games | A Crop/Pad filter: 240 px each side at 1080p, 320 at 1440p, 480 at 2160p | Bias lighting | – |
 | Consoles with a capture card | See the [capture card guide](capture-cards.md) | Any | Console HDR off |
 

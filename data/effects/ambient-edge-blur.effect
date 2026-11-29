@@ -5,7 +5,8 @@
 //   ExtendDownsample  canvas-space edge extension of the target content (mirror addressing through the inverse item
 //                     transform), fused with the first 5-tap Dual Kawase downsample
 //   ExtendDownsampleStretch
-//                     the same, with the Stretch edge style: the band next to each edge is spread across the bar
+//                     the same, with the Stretch edge style: the band next to each edge is spread across the bar,
+//                     optionally starting from the picture's edge continued straight out (Seam Blend)
 //   Downsample        5-tap Dual Kawase downsample, level k-1 -> k
 //   Upsample          8-tap Dual Kawase upsample, level k+1 -> k
 //   Composite         final upsample to canvas resolution, fused with the composite: the scene over the ambient,
@@ -29,6 +30,7 @@ uniform float spread_px;
 uniform float feather_px;
 uniform float stretch_band;  // Stretch: width of the source band at each edge, content units (0 = outermost pixels)
 uniform float4 bar_depth;    // Stretch: how far the canvas reaches beyond the u=0, u=1, v=0, v=1 edges, content units
+uniform float seam_blend;    // Stretch: share of each bar over which the picture's edge hands over to the band (0 = off)
 uniform float glow_strength; // ambient brightness, 1 = as bright as the picture's edges
 
 sampler_state clamp_sampler {
@@ -100,6 +102,36 @@ float4 stretched_content(float2 canvas_uv)
 	return image.Sample(clamp_sampler, float2(stretch_axis(uv.x, bar_depth.xy), stretch_axis(uv.y, bar_depth.zw)));
 }
 
+// Seam Blend weight of the stretched band along one content axis: 1 inside the picture; beyond an edge it rises from 0
+// at the edge to 1 at seam_blend of the way across the bar. Callers ensure seam_blend > 0.
+float band_weight(float t, float2 depth)
+{
+	float into_bar = 1.0;
+	if (t < 0.0)
+		into_bar = -t / max(depth.x, 0.00001);
+	else if (t > 1.0)
+		into_bar = (t - 1.0) / max(depth.y, 0.00001);
+	return smoothstep(0.0, seam_blend, into_bar);
+}
+
+// The picture's edge, continued straight out from content position uv (beyond at least one edge): the mean of the
+// outer 5% of the picture along that row (or column, or the diagonal at a corner). Large shapes carry on across the
+// join, while a small bright object at the edge (a spark, a HUD icon) contributes only its share instead of being
+// smeared across the bar, and a thin black border from a capture card hardly registers.
+float4 edge_mean(float2 uv)
+{
+	float2 foot = saturate(uv);
+	float2 inward = sign(foot - uv) * 0.05;
+	float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+	for (int i = 0; i < 32; ++i)
+		sum += image.Sample(clamp_sampler, foot + inward * ((float(i) + 0.5) / 32.0));
+	return sum * (1.0 / 32.0);
+}
+
+// The band's inner end meets the picture's outer edge, so on its own the Stretch mapping leaves a join beside the
+// picture and shows objects near an edge twice. Seam Blend starts each bar with the picture's edge continued straight
+// out, which matches the picture at the join, and hands over to the band further out. The hand-over is evaluated once
+// per texel, at its centre: the edge mean is the same for all five taps to well within the blur.
 float4 PSExtendDownsampleStretch(VertData v_in) : TARGET
 {
 	float2 o = texel_size * kawase_offset;
@@ -108,7 +140,14 @@ float4 PSExtendDownsampleStretch(VertData v_in) : TARGET
 	sum += stretched_content(v_in.uv + o);
 	sum += stretched_content(v_in.uv + float2(o.x, -o.y));
 	sum += stretched_content(v_in.uv - float2(o.x, -o.y));
-	return sum * 0.125;
+	float4 band = sum * 0.125;
+	if (seam_blend <= 0.0)
+		return band;
+	float2 uv = canvas_to_content(v_in.uv);
+	float w = band_weight(uv.x, bar_depth.xy) * band_weight(uv.y, bar_depth.zw);
+	if (w >= 1.0)
+		return band;
+	return lerp(edge_mean(uv), band, w);
 }
 
 float4 PSDownsample(VertData v_in) : TARGET

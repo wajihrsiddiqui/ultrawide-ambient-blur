@@ -54,7 +54,7 @@ void test_kawase_plan()
 		previous_sigma = plan.sigma_px;
 	}
 
-	// The default radius (320 px) on a 3440x1440 canvas.
+	// The Ambient glow preset's radius (320 px) on a 3440x1440 canvas.
 	const Plan standard = make_plan(320.0, 3440, 1440);
 	CHECK(standard.levels == 7);
 	CHECK(standard.offset > 2.0f && standard.offset <= kMaxOffset);

@@ -32,6 +32,7 @@
 //   feather_px           float      width of the blend band inside the content edge
 //   stretch_band         float      ExtendDownsampleStretch: source band width at each edge, content units
 //   bar_depth            float4     ExtendDownsampleStretch: canvas reach beyond the u=0, u=1, v=0, v=1 edges, content units
+//   seam_blend           float      ExtendDownsampleStretch: share of each bar over which the edge hands over to the band
 //   glow_strength        float      Composite: ambient brightness multiplier
 #include "ambient-edge-blur-filter.hpp"
 
@@ -69,6 +70,7 @@ constexpr const char *kKeyBlurSpread = "blur_spread";
 constexpr const char *kKeyEdgeFeather = "edge_feathering";
 constexpr const char *kKeyEdgeStyle = "edge_style";
 constexpr const char *kKeyStretchSource = "stretch_source";
+constexpr const char *kKeySeamBlend = "seam_blend";
 constexpr const char *kKeyGlowBrightness = "glow_brightness";
 constexpr const char *kKeyPreset = "preset";
 constexpr const char *kKeyMeasureGpu = "measure_gpu_time";
@@ -77,14 +79,18 @@ constexpr const char *kKeyDiagnostics = "diagnostics";
 constexpr const char *kKeyGpuStats = "gpu_stats";
 constexpr const char *kKeyRefresh = "refresh";
 
-constexpr double kDefaultBlurRadius = 320.0;
+// The defaults are the ScreenX-style look: a softly blurred continuation of the scene rather than a haze. Tuned by eye
+// on real game footage at 3440x1440 (a 2560x1440 picture), with tests/aeb-preview.
+constexpr double kDefaultBlurRadius = 53.0;
 constexpr double kMaxBlurRadius = 1024.0;
-constexpr double kDefaultSpread = 1024.0;
+constexpr double kDefaultSpread = 1632.0;
 constexpr double kMaxSpread = 8192.0;
-constexpr double kDefaultFeather = 32.0;
+constexpr double kDefaultFeather = 87.0;
 constexpr double kMaxFeather = 512.0;
-constexpr double kDefaultStretchSource = 10.0; // percent of the picture's width / height, per edge
+constexpr double kDefaultStretchSource = 11.0; // percent of the picture's width / height, per edge
 constexpr double kMaxStretchSource = 50.0;
+constexpr double kDefaultSeamBlend = 0.0; // percent of each bar
+constexpr double kMaxSeamBlend = 100.0;
 constexpr double kDefaultGlowBrightness = 100.0; // percent
 constexpr double kMaxGlowBrightness = 100.0;
 
@@ -99,18 +105,27 @@ struct LookPreset {
 	const char *id;
 	const char *label_key;
 	EdgeStyle edge_style;
-	double stretch_source, blur_radius, blur_spread, edge_feathering, glow_brightness;
+	double stretch_source, seam_blend, blur_radius, blur_spread, edge_feathering, glow_brightness;
 };
 
+constexpr EdgeStyle kDefaultEdgeStyle = EdgeStyle::Stretch;
+
 constexpr LookPreset kLookPresets[] = {
-	{"balanced", "AmbientEdgeBlur.Preset.Balanced", EdgeStyle::Mirror, kDefaultStretchSource, kDefaultBlurRadius,
+	// The defaults: the strip next to each edge stretched and softly blurred, so the scene seems to continue.
+	{"screenx", "AmbientEdgeBlur.Preset.ScreenX", kDefaultEdgeStyle, kDefaultStretchSource, kDefaultSeamBlend,
+	 kDefaultBlurRadius, kDefaultSpread, kDefaultFeather, kDefaultGlowBrightness},
+	// The defaults with the first half of each bar continuing the picture's edge: no join beside the picture and no
+	// doubled objects there, while the stretched strip still carries the scene's movement further out. Tuned against
+	// the defaults on the same footage.
+	{"seamless", "AmbientEdgeBlur.Preset.Seamless", EdgeStyle::Stretch, kDefaultStretchSource, 50.0, kDefaultBlurRadius,
 	 kDefaultSpread, kDefaultFeather, kDefaultGlowBrightness},
-	// Dim, very soft and fading out before the screen edge: little distraction, and less OLED auto-dimming.
-	{"subtle", "AmbientEdgeBlur.Preset.Subtle", EdgeStyle::Mirror, kDefaultStretchSource, 512.0, 600.0, 24.0, 60.0},
+	// The same look, dimmer and fading out before the screen edge: less distraction, and less OLED auto-dimming.
+	{"subtle", "AmbientEdgeBlur.Preset.Subtle", EdgeStyle::Stretch, kDefaultStretchSource, 0.0, 80.0, 600.0, 64.0, 60.0},
+	// A heavily blurred reflection: a soft haze of the edge colours.
+	{"ambient", "AmbientEdgeBlur.Preset.Ambient", EdgeStyle::Mirror, kDefaultStretchSource, 0.0, 320.0, 1024.0, 32.0,
+	 100.0},
 	// The outermost pixels repeated and heavily blurred: smooth bands of colour, like LED strips behind a screen.
-	{"bias", "AmbientEdgeBlur.Preset.BiasLighting", EdgeStyle::Stretch, 0.0, 384.0, 2048.0, 32.0, 80.0},
-	// A recognisable, lightly blurred continuation of the scene that stays bright to the screen edge.
-	{"screenx", "AmbientEdgeBlur.Preset.ScreenX", EdgeStyle::Stretch, 8.0, 160.0, 4096.0, 48.0, 90.0},
+	{"bias", "AmbientEdgeBlur.Preset.BiasLighting", EdgeStyle::Stretch, 0.0, 0.0, 384.0, 2048.0, 32.0, 80.0},
 };
 
 constexpr uint32_t kMaxTextureExtent = 16384; // D3D11 feature level 11 limit
@@ -203,6 +218,7 @@ struct AmbientEffect {
 	gs_eparam_t *feather_px = nullptr;
 	gs_eparam_t *stretch_band = nullptr;
 	gs_eparam_t *bar_depth = nullptr;
+	gs_eparam_t *seam_blend = nullptr;
 	gs_eparam_t *glow_strength = nullptr;
 	gs_technique_t *extend_downsample = nullptr;
 	gs_technique_t *extend_downsample_stretch = nullptr;
@@ -250,6 +266,7 @@ struct AmbientEffect {
 		param(feather_px, "feather_px");
 		param(stretch_band, "stretch_band");
 		param(bar_depth, "bar_depth");
+		param(seam_blend, "seam_blend");
 		param(glow_strength, "glow_strength");
 		technique(extend_downsample, "ExtendDownsample");
 		technique(extend_downsample_stretch, "ExtendDownsampleStretch");
@@ -702,8 +719,9 @@ public:
 		obs_data_set_default_double(settings, kKeyBlurRadius, kDefaultBlurRadius);
 		obs_data_set_default_double(settings, kKeyBlurSpread, kDefaultSpread);
 		obs_data_set_default_double(settings, kKeyEdgeFeather, kDefaultFeather);
-		obs_data_set_default_int(settings, kKeyEdgeStyle, static_cast<long long>(EdgeStyle::Mirror));
+		obs_data_set_default_int(settings, kKeyEdgeStyle, static_cast<long long>(kDefaultEdgeStyle));
 		obs_data_set_default_double(settings, kKeyStretchSource, kDefaultStretchSource);
+		obs_data_set_default_double(settings, kKeySeamBlend, kDefaultSeamBlend);
 		obs_data_set_default_double(settings, kKeyGlowBrightness, kDefaultGlowBrightness);
 		obs_data_set_default_string(settings, kKeyPreset, "");
 		obs_data_set_default_bool(settings, kKeyMeasureGpu, false);
@@ -725,6 +743,9 @@ public:
 		stretch_band_ = std::clamp(finite_or(obs_data_get_double(settings, kKeyStretchSource), kDefaultStretchSource),
 					   0.0, kMaxStretchSource) /
 				100.0;
+		seam_blend_ =
+			std::clamp(finite_or(obs_data_get_double(settings, kKeySeamBlend), kDefaultSeamBlend), 0.0, kMaxSeamBlend) /
+			100.0;
 		glow_strength_ =
 			std::clamp(finite_or(obs_data_get_double(settings, kKeyGlowBrightness), kDefaultGlowBrightness), 0.0,
 				   kMaxGlowBrightness) /
@@ -883,10 +904,18 @@ public:
 			root, kKeyStretchSource, text("AmbientEdgeBlur.StretchSource"), 0.0, kMaxStretchSource, 0.5);
 		obs_property_float_set_suffix(stretch, " %");
 		obs_property_set_long_description(stretch, text("AmbientEdgeBlur.StretchSource.Tooltip"));
+
+		obs_property_t *const seam = obs_properties_add_float_slider(
+			root, kKeySeamBlend, text("AmbientEdgeBlur.SeamBlend"), 0.0, kMaxSeamBlend, 1.0);
+		obs_property_float_set_suffix(seam, " %");
+		obs_property_set_long_description(seam, text("AmbientEdgeBlur.SeamBlend.Tooltip"));
+
 		if (self) {
 			raii::DataRef settings(obs_source_get_settings(self->context_));
-			obs_property_set_visible(stretch, settings && obs_data_get_int(settings.get(), kKeyEdgeStyle) ==
-										 static_cast<long long>(EdgeStyle::Stretch));
+			const bool stretch_style = settings && obs_data_get_int(settings.get(), kKeyEdgeStyle) ==
+								       static_cast<long long>(EdgeStyle::Stretch);
+			obs_property_set_visible(stretch, stretch_style);
+			obs_property_set_visible(seam, stretch_style);
 		}
 
 		obs_property_t *const radius = obs_properties_add_float_slider(
@@ -940,6 +969,7 @@ private:
 					continue;
 				obs_data_set_int(settings, kKeyEdgeStyle, static_cast<long long>(look.edge_style));
 				obs_data_set_double(settings, kKeyStretchSource, look.stretch_source);
+				obs_data_set_double(settings, kKeySeamBlend, look.seam_blend);
 				obs_data_set_double(settings, kKeyBlurRadius, look.blur_radius);
 				obs_data_set_double(settings, kKeyBlurSpread, look.blur_spread);
 				obs_data_set_double(settings, kKeyEdgeFeather, look.edge_feathering);
@@ -950,16 +980,20 @@ private:
 		});
 	}
 
-	// UI thread: Stretch Source only applies to the Stretch edge style.
+	// UI thread: Stretch Source and Seam Blend only apply to the Stretch edge style.
 	static bool edge_style_changed(obs_properties_t *props, obs_property_t *, obs_data_t *settings) noexcept
 	{
 		return guarded_value("edge_style_changed", false, [&] {
-			obs_property_t *const stretch = obs_properties_get(props, kKeyStretchSource);
-			if (!stretch)
-				return false;
-			obs_property_set_visible(stretch, obs_data_get_int(settings, kKeyEdgeStyle) ==
-								  static_cast<long long>(EdgeStyle::Stretch));
-			return true; // refresh the view
+			const bool stretch_style =
+				obs_data_get_int(settings, kKeyEdgeStyle) == static_cast<long long>(EdgeStyle::Stretch);
+			bool changed = false;
+			for (const char *key : {kKeyStretchSource, kKeySeamBlend}) {
+				if (obs_property_t *const property = obs_properties_get(props, key)) {
+					obs_property_set_visible(property, stretch_style);
+					changed = true;
+				}
+			}
+			return changed; // refresh the view
 		});
 	}
 
@@ -1067,6 +1101,7 @@ private:
 		if (edge_style_ == EdgeStyle::Stretch) {
 			gs_effect_set_float(effect_.stretch_band, static_cast<float>(stretch_band_));
 			set_vec4(effect_.bar_depth, m.bar_depth[0], m.bar_depth[1], m.bar_depth[2], m.bar_depth[3]);
+			gs_effect_set_float(effect_.seam_blend, static_cast<float>(seam_blend_));
 			extend = effect_.extend_downsample_stretch;
 		}
 		bool ok = draw_pass(levels_[1].get(), widths[1], heights[1], space, extend);
@@ -1240,8 +1275,9 @@ private:
 	double blur_radius_px_ = kDefaultBlurRadius;
 	double spread_px_ = kDefaultSpread;
 	double feather_px_ = kDefaultFeather;
-	EdgeStyle edge_style_ = EdgeStyle::Mirror;
+	EdgeStyle edge_style_ = kDefaultEdgeStyle;
 	double stretch_band_ = kDefaultStretchSource / 100.0; // content units
+	double seam_blend_ = kDefaultSeamBlend / 100.0;       // share of each bar
 	double glow_strength_ = kDefaultGlowBrightness / 100.0;
 	bool measure_gpu_ = false;
 

@@ -12,9 +12,9 @@
 </p>
 
 **Ambient Edge Blur** is a free OBS Studio plugin for anyone who shows a 16:9 game on an ultrawide (21:9) canvas.
-Instead of black bars, the empty sides fill with a soft glow that continues the colours at the edges of your game,
-like bias lighting behind a TV. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR
-when OBS outputs HDR.
+Instead of black bars, the empty sides fill with a softly blurred continuation of your game, so the picture seems to
+carry on past its edges. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR when
+OBS outputs HDR.
 
 <!-- MEDIA: put a before/after screenshot or a short demo GIF here (see docs/media/README.md), then remove these
 comment markers.
@@ -27,10 +27,11 @@ comment markers.
 
 - **Follows your game anywhere.** Move, resize, rotate, flip or crop the source and the glow follows instantly, even
   inside groups.
-- **Two looks.** *Mirror* reflects the picture at its edges. *Stretch* spreads the strip next to each edge across the
-  empty space, like the side walls of a ScreenX cinema, so movement in the glow runs the same way as in the game.
-- **One-click presets.** Ready-made looks (Balanced, Subtle, Bias lighting, ScreenX-style), and HDR settings for
-  common displays, including your own HDR monitors, detected by name with their peak brightness.
+- **The scene carries on.** *Stretch* spreads the strip next to each edge across the empty space, like the side
+  walls of a ScreenX cinema, so movement in the glow runs the same way as in the game. *Seam Blend* hides the join
+  beside the picture. *Mirror* reflects the picture instead.
+- **One-click presets.** Ready-made looks (ScreenX-style, Seamless, Subtle, Ambient glow, Bias lighting), and HDR
+  settings for common displays, including your own HDR monitors, detected by name with their peak brightness.
 - **Light on your GPU.** A Dual Kawase blur costs about 0.15 ms per frame at 3440×1440 on an RTX 5080, under 1% of a
   60 fps frame.
 - **HDR from start to finish.** Everything runs in 16-bit linear light, so 10-bit HDR (Rec. 2100 PQ) stays intact.
@@ -93,12 +94,13 @@ Each filter shows a status line at the top of its settings that says whether it'
 | Setting | Default | Range | What it does |
 |---|---|---|---|
 | Source to Extend | picked for you | sources in the scene | The source the glow comes from. Sources inside groups work too. |
-| Preset | | Balanced, Subtle, Bias lighting, ScreenX-style | Fills in the settings below with a ready-made look. See [Recommended settings](docs/presets.md). |
-| Edge Style | Mirror | Mirror, Stretch | **Mirror** reflects the picture at its edges: the most detail, but movement near an edge runs the opposite way in the glow. **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. |
-| Stretch Source | 10% | 0–50% | Stretch only: how much of the picture, inward from each edge, is stretched. 0% repeats just the outermost pixels. |
-| Blur Radius | 320 px | 0–1024 px | How soft the glow is (twice the standard deviation of the equivalent Gaussian blur). |
-| Blur Spread | 1024 px | 0–8192 px | How far the glow reaches before it fades out. |
-| Edge Feathering | 32 px | 0–512 px | How gradually the picture's edge melts into the glow. Edges touching the canvas border are never feathered, so HUD rows stay sharp. |
+| Preset | | ScreenX-style, Seamless, Subtle, Ambient glow, Bias lighting | Fills in the settings below with a ready-made look. See [Recommended settings](docs/presets.md). |
+| Edge Style | Stretch | Mirror, Stretch | **Stretch (ScreenX-style)** spreads the strip next to each edge across the empty space, so movement keeps its direction. **Mirror** reflects the picture at its edges: the most detail, but movement near an edge runs the opposite way in the glow. |
+| Stretch Source | 11% | 0–50% | Stretch only: how much of the picture, inward from each edge, is stretched. 0% repeats just the outermost pixels. |
+| Seam Blend | 0% | 0–100% | Stretch only: how much of the empty space, starting beside the picture, continues the picture's own edge before the stretched strip takes over. Hides the join beside the picture and stops objects near an edge appearing twice. |
+| Blur Radius | 53 px | 0–1024 px | How soft the glow is (twice the standard deviation of the equivalent Gaussian blur). |
+| Blur Spread | 1632 px | 0–8192 px | How far the glow reaches before it fades out. |
+| Edge Feathering | 87 px | 0–512 px | How gradually the picture's edge melts into the glow. Edges touching the canvas border are never feathered, so HUD rows stay sharp. |
 | Glow Brightness | 100% | 0–100% | Dims the glow without touching the picture. |
 | Measure GPU time | off | | Writes the filter's GPU time to the OBS log every 10 seconds and shows it in the settings. |
 
@@ -146,6 +148,9 @@ cmake --install build/default --config Release  # installs into C:\ProgramData\o
 ```
 
 - **Release ZIP:** run `cpack -C Release` inside `build/default`.
+- **Previewing a look:** `aeb-preview`, built with the tests, renders an image through the filter in a headless OBS,
+  with any settings or preset (`preset=seamless`, `blur_radius=53`, `canvas=3440x1440`). Run it from OBS's
+  `bin\64bit` folder; the usage line is at the top of [`tests/aeb-preview.cpp`](tests/aeb-preview.cpp).
 - **Debugging:** open `build/default/ambient-edge-blur.sln` and press F5. Visual Studio starts your installed OBS with
   the fresh build, so nothing needs installing. Remove any installed copy first, so OBS doesn't load the plugin twice.
 - **VS Code:** with the CMake Tools extension, choose the *Windows x64 (newest Visual Studio)* preset.
@@ -160,7 +165,7 @@ cmake --install build/default --config Release  # installs into C:\ProgramData\o
 | `data/` | Shaders (`effects/`) and UI text (`locale/`) |
 | `cmake/` | Builds against your installed OBS without an SDK |
 | `packaging/` | Files shipped in the release ZIP |
-| `tests/` | Unit tests and the headless OBS integration test |
+| `tests/` | Unit tests, the headless OBS integration test, and `aeb-preview` |
 | `docs/` | Guides and media |
 
 ## Feedback and contributing

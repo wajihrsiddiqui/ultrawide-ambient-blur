@@ -53,12 +53,20 @@ Picture a strip of the content running from its edge (coordinate 0) to the canva
 - **Stretch** maps the bar onto the strip [0, *b*] next to the edge with its orientation kept. With *b* the Stretch
   Source, a point a distance *d* beyond the edge samples position *b* × (1 − *d*/*D*). The canvas border shows the
   outermost pixels and the inner end of the bar shows the strip's inner boundary, so movement keeps its direction.
-  The cost is a seam at the edge, which the blur and the feathering hide. At *b* = 0 every point repeats the edge
-  pixel.
+  The cost is a seam at the edge, which the blur and the feathering soften and Seam Blend removes. At *b* = 0 every
+  point repeats the edge pixel.
 
 No mapping can be both continuous at the edge and keep the direction of movement. Continuity forces position 0 at the
 edge, and keeping the direction would then need content from beyond the edge, which doesn't exist. That's why the
-filter offers both styles.
+filter offers both styles, and Seam Blend.
+
+**Seam Blend** (Stretch only) blends where a mapping can't. Over the first share *s* of the bar, the colour fades
+from the picture's edge, continued straight out, to the stretched strip, with weight smoothstep(0, *s*, *d*/*D*) for
+the strip. The edge colour is the mean of the outer 5% of the picture along that row (32 samples). Large shapes
+continue across the join, while a small bright object at the edge contributes only its share instead of being smeared
+across the bar. The continued edge has no movement of its own; it changes colour as the picture's edge does, and the
+stretched strip, moving the right way, takes over further out. It's evaluated once per texel of the first pyramid
+level and adds about 0.01 ms at 3440×1440.
 
 *D* comes from mapping the four canvas corners into content coordinates. It's exact for upright items and the deepest
 point of the bar for rotated ones.
@@ -133,11 +141,13 @@ OBS for Windows ships no headers or import library, so the build makes its own f
 - **Unit tests** (5,500+ checks) cover the blur plan, the PQ and SDR to HDR curves (exact peak, untouched mid-tones,
   monotonic, smooth at the knee), and the geometry: inverse maps under rotation and flips, Crop to Bounding Box, bar
   depths and feathering rules.
-- **Integration test** (89 checks) starts OBS's own libobs with no window, on Direct3D 11, and loads the plugin
+- **Integration test** (96 checks) starts OBS's own libobs with no window, on Direct3D 11, and loads the plugin
   through OBS's plugin discovery. It renders scenes with a test-pattern source and checks pixels in SDR and HDR:
-  tracking, rotation, cropping, spread, feathering, both edge styles, glow brightness and the HDR expansion values. It
-  applies the presets the way OBS's settings window does, measures GPU time (it must stay under 1 ms), and fails on
-  leaked memory or unexpected errors in the log.
+  tracking, rotation, cropping, spread, feathering, both edge styles, Seam Blend, glow brightness and the HDR
+  expansion values. It applies the presets the way OBS's settings window does, measures GPU time with Seam Blend on
+  (it must stay under 1 ms), and fails on leaked memory or unexpected errors in the log.
+- **`aeb-preview`** isn't a test: it renders a real image through the filter in the same headless OBS. The default
+  look and the Seamless preset were tuned with it on 3440×1440 game footage.
 - **GitHub Actions** builds every push against OBS's official release download (only `obs.dll` is needed) with the
   Visual Studio 2022 compiler that OBS itself uses, runs the unit tests, and turns version tags into draft releases.
 

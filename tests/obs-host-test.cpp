@@ -529,26 +529,33 @@ void run_scenario(bool effects_present)
 
 	// --- Properties and status -------------------------------------------------------------------------------
 	check_properties(ambient,
-			 {"status", "target_source", "preset", "edge_style", "stretch_source", "blur_radius", "blur_spread",
-			  "edge_feathering", "glow_brightness", "measure_gpu_time", "gpu_stats", "refresh"},
+			 {"status", "target_source", "preset", "edge_style", "stretch_source", "seam_blend", "blur_radius",
+			  "blur_spread", "edge_feathering", "glow_brightness", "measure_gpu_time", "gpu_stats", "refresh"},
 			 "ambient");
 	check(target_listed(ambient, obs_source_get_uuid(game)), "ambient: target list contains the game source");
 	check_properties(itm, {"status", "display_preset", "peak_brightness_nits", "paper_white_nits", "white_level_hint"},
 			 "SDR->HDR");
 
 	// --- Presets: picking a list entry fills in the settings and resets the list ---------------------------------
-	check(choose(ambient, "preset", "screenx"), "Preset: choosing a look asks the view to refresh");
-	check(setting_int(ambient, "edge_style") == 1 && setting_double(ambient, "stretch_source") == 8.0 &&
-		      setting_double(ambient, "blur_radius") == 160.0 && setting_double(ambient, "blur_spread") == 4096.0 &&
-		      setting_double(ambient, "edge_feathering") == 48.0 && setting_double(ambient, "glow_brightness") == 90.0,
-	      "Preset: ScreenX-style fills in its settings");
+	check(choose(ambient, "preset", "ambient"), "Preset: choosing a look asks the view to refresh");
+	check(setting_int(ambient, "edge_style") == 0 && setting_double(ambient, "blur_radius") == 320.0 &&
+		      setting_double(ambient, "blur_spread") == 1024.0 && setting_double(ambient, "edge_feathering") == 32.0 &&
+		      setting_double(ambient, "glow_brightness") == 100.0,
+	      "Preset: Ambient glow fills in its settings");
 	check(setting_string(ambient, "preset").empty(), "Preset: the list resets after use");
 	check(setting_string(ambient, "target_source") == obs_source_get_uuid(game), "Preset: the target is kept");
-	check(choose(ambient, "preset", "balanced"), "Preset: Balanced applies");
-	check(setting_int(ambient, "edge_style") == 0 && setting_double(ambient, "stretch_source") == 10.0 &&
-		      setting_double(ambient, "blur_radius") == 320.0 && setting_double(ambient, "blur_spread") == 1024.0 &&
-		      setting_double(ambient, "edge_feathering") == 32.0 && setting_double(ambient, "glow_brightness") == 100.0,
-	      "Preset: Balanced restores the defaults");
+	check(choose(ambient, "preset", "seamless"), "Preset: Seamless applies");
+	check(setting_int(ambient, "edge_style") == 1 && setting_double(ambient, "stretch_source") == 11.0 &&
+		      setting_double(ambient, "seam_blend") == 50.0 && setting_double(ambient, "blur_radius") == 53.0 &&
+		      setting_double(ambient, "blur_spread") == 1632.0 && setting_double(ambient, "edge_feathering") == 87.0 &&
+		      setting_double(ambient, "glow_brightness") == 100.0,
+	      "Preset: Seamless is the defaults with Seam Blend 50%");
+	check(choose(ambient, "preset", "screenx"), "Preset: ScreenX-style applies");
+	check(setting_int(ambient, "edge_style") == 1 && setting_double(ambient, "stretch_source") == 11.0 &&
+		      setting_double(ambient, "seam_blend") == 0.0 && setting_double(ambient, "blur_radius") == 53.0 &&
+		      setting_double(ambient, "blur_spread") == 1632.0 && setting_double(ambient, "edge_feathering") == 87.0 &&
+		      setting_double(ambient, "glow_brightness") == 100.0,
+	      "Preset: ScreenX-style restores the defaults");
 	{
 		obs_properties_t *const props = obs_source_properties(itm);
 		obs_property_t *const display = obs_properties_get(props, "display_preset");
@@ -573,8 +580,9 @@ void run_scenario(bool effects_present)
 	check(color_space_on(itm, GS_CS_SRGB) == GS_CS_SRGB, "SDR output: SDR->HDR filter passes through");
 
 	if (effects_present) {
-		// --- SDR pixels: split pattern, default settings (radius 320, spread 1024, feather 32) ------------------
-		const float reach440 = 1.0f - 0.39522552f; // 1 - smoothstep(0, 1024, 440)
+		// --- SDR pixels: split pattern, default settings (Stretch 11%, radius 53, spread 1632, feather 87) ------
+		const float spread_t = 440.0f / 1632.0f;
+		const float reach440 = 1.0f - spread_t * spread_t * (3.0f - 2.0f * spread_t); // 1 - smoothstep(0, 1632, 440)
 		Capture frame = capture(scene_source, false);
 		check(frame.valid(), "SDR canvas captured");
 		check_pixel(frame, 1080, kMid, {1, 0, 0, 1}, 0.02f, "sharp content inside the target is untouched");
@@ -613,7 +621,7 @@ void run_scenario(bool effects_present)
 		settle();
 		frame = capture(scene_source, false);
 		check_pixel(frame, 430, kMid, {0, 0, 0, 0}, 0.01f, "Blur Spread 0 leaves the empty canvas transparent");
-		set_double(ambient, "blur_spread", 1024.0);
+		set_double(ambient, "blur_spread", 1632.0);
 
 		// Glow Brightness scales the ambient (premultiplied), and only the ambient.
 		set_double(ambient, "glow_brightness", 50.0);
@@ -625,6 +633,7 @@ void run_scenario(bool effects_present)
 
 		// --- Edge Style: which part of the picture lands where in the left bar (small blur keeps it legible) ------
 		set_pattern(game, kBands);
+		set_int(ambient, "edge_style", 0); // Mirror
 		set_double(ambient, "blur_radius", 8.0);
 		set_double(ambient, "blur_spread", 8192.0);
 		settle();
@@ -639,17 +648,30 @@ void run_scenario(bool effects_present)
 		check_pixel(frame, 420, kMid, {1, 0, 0, 1}, 0.05f, "Stretch: beside the edge the bar shows the strip's inner end (red)");
 		check_pixel(frame, 30, kMid, {0, 1, 0, 1}, 0.05f, "Stretch: the canvas border shows the outermost pixels (green)");
 		check_pixel(frame, 1080, kMid, {0, 0, 0, 1}, 0.02f, "Stretch: the picture itself is untouched");
+		set_double(ambient, "seam_blend", 50.0);
+		settle();
+		frame = capture(scene_source, false);
+		dump(frame, "edge-style-seam-blend");
+		// Beside the edge the bar continues the mean of the picture's outer 5%: 128 px, 100 of them green, 28 red.
+		const float red_share = 28.0f / 128.0f;
+		check_pixel(frame, 420, kMid, {red_share, 1.0f - red_share, 0, 1}, 0.04f,
+			    "Seam Blend: beside the edge the bar continues the edge's mean colour");
+		check_pixel(frame, 220, kMid, {1, 0, 0, 1}, 0.05f, "Seam Blend 50%: halfway out the stretched strip has taken over (red)");
+		check_pixel(frame, 30, kMid, {0, 1, 0, 1}, 0.05f, "Seam Blend: the canvas border still shows the outermost pixels");
+		check_pixel(frame, 1080, kMid, {0, 0, 0, 1}, 0.02f, "Seam Blend: the picture itself is untouched");
+		set_double(ambient, "seam_blend", 0.0);
 		set_double(ambient, "stretch_source", 0.0);
 		settle();
 		frame = capture(scene_source, false);
 		check_pixel(frame, 200, kMid, {0, 1, 0, 1}, 0.05f, "Stretch 0%: the outermost pixels fill the whole bar");
-		set_int(ambient, "edge_style", 0);
-		set_double(ambient, "stretch_source", 10.0);
-		set_double(ambient, "blur_radius", 320.0);
-		set_double(ambient, "blur_spread", 1024.0);
+		set_double(ambient, "stretch_source", 11.0); // back to the defaults (Stretch is the default style)
+		set_double(ambient, "blur_radius", 53.0);
+		set_double(ambient, "blur_spread", 1632.0);
 
-		// --- Edge Feathering: white stripe along the left edge ----------------------------------------------------
+		// --- Edge Feathering: white stripe along the left edge, mirrored and widely blurred into a faint glow -------
 		set_pattern(game, kEdgeStripe);
+		set_int(ambient, "edge_style", 0);
+		set_double(ambient, "blur_radius", 320.0);
 		set_double(ambient, "edge_feathering", 0.0);
 		settle();
 		frame = capture(scene_source, false);
@@ -661,7 +683,9 @@ void run_scenario(bool effects_present)
 		check(feathered[0] > 0.01f && feathered[0] < 0.3f && feathered[3] > 0.99f,
 		      "feather 64: the edge pixel dissolves into the blur" + fmt(" (%.3f)", feathered[0]));
 		check_pixel(frame, 1720, kMid, {0, 0, 0, 1}, 0.01f, "feather 64: the interior stays sharp");
-		set_double(ambient, "edge_feathering", 32.0);
+		set_double(ambient, "edge_feathering", 87.0);
+		set_int(ambient, "edge_style", 1);
+		set_double(ambient, "blur_radius", 53.0);
 
 		// Full-height layout: the top edge lies on the canvas border, so it is not feathered and the top row of
 		// the picture (HUD) stays exactly as sharp as the rest. (Frames are dumped when AEB_TEST_DUMP_DIR is set.)
@@ -691,6 +715,7 @@ void run_scenario(bool effects_present)
 		obs_data_set_double(settings, "edge_feathering", 512.0);
 		obs_data_set_int(settings, "edge_style", 1); // exercise the Stretch mapping under rotation and flips
 		obs_data_set_double(settings, "stretch_source", 50.0);
+		obs_data_set_double(settings, "seam_blend", 100.0);
 		obs_data_set_double(settings, "glow_brightness", 0.0);
 		obs_source_update(ambient, settings);
 		obs_data_release(settings);
@@ -718,11 +743,12 @@ void run_scenario(bool effects_present)
 	wait_ms(100);
 	set_crop(item, 0, 0, 0, 0);
 	obs_sceneitem_set_bounds_type(item, OBS_BOUNDS_NONE);
-	set_double(ambient, "blur_radius", 320.0);
-	set_double(ambient, "blur_spread", 1024.0);
-	set_double(ambient, "edge_feathering", 32.0);
-	set_int(ambient, "edge_style", 0);
-	set_double(ambient, "stretch_source", 10.0);
+	set_double(ambient, "blur_radius", 53.0); // back to the defaults
+	set_double(ambient, "blur_spread", 1632.0);
+	set_double(ambient, "edge_feathering", 87.0);
+	set_int(ambient, "edge_style", 1);
+	set_double(ambient, "stretch_source", 11.0);
+	set_double(ambient, "seam_blend", 0.0);
 	set_double(ambient, "glow_brightness", 100.0);
 
 	obs_sceneitem_set_visible(item, false);
@@ -781,9 +807,10 @@ void run_scenario(bool effects_present)
 		      "cropped item: SDR->HDR filter warns about the SDR intermediate");
 		set_crop(item, 0, 0, 0, 0);
 
-		// --- GPU time on this machine (HDR pipeline, default settings) ----------------------------------------
+		// --- GPU time on this machine (HDR pipeline, the Seamless preset: the defaults plus the Seam Blend work) ----
 		obs_data_t *const measure = obs_data_create();
 		obs_data_set_bool(measure, "measure_gpu_time", true);
+		obs_data_set_double(measure, "seam_blend", 50.0);
 		obs_source_update(ambient, measure);
 		obs_data_release(measure);
 		std::printf("measuring GPU time for 11 s...\n");

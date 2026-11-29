@@ -20,3 +20,10 @@ set_tests_properties(obs-host-test PROPERTIES
   WORKING_DIRECTORY "${LocalOBS_BIN_DIR}"
   ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_aeb_obs_bin_native}"
   TIMEOUT 180)
+
+# Preview renderer (not a test): renders a picture through Ambient Edge Blur with the same headless libobs, for tuning
+# looks and making documentation images. See the usage note at the top of aeb-preview.cpp.
+add_executable(aeb-preview aeb-preview.cpp)
+target_link_libraries(aeb-preview PRIVATE OBS::libobs)
+aeb_apply_build_policy(aeb-preview)
+add_dependencies(aeb-preview ${PROJECT_NAME})
