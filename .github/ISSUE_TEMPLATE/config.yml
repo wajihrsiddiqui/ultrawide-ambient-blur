@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Share your settings
+    url: https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/1
+    about: Post the setup and settings that work for you, so others with the same gear can start from them.
   - name: Setup guides
     url: https://github.com/wajihrsiddiqui/ambient-edge-blur/tree/main/docs
     about: HDR setup, consoles and capture cards, troubleshooting, and how it works.

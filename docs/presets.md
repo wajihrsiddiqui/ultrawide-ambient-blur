@@ -105,3 +105,9 @@ Then set OBS's **SDR White Level** and Windows' **SDR content brightness** to th
 
 Sharing HDR footage on Discord or as screenshots has its own pitfalls; see
 [Sharing](hdr-guide.md#sharing-discord-screenshots-and-streams).
+
+## Settings from other players
+
+The [Share your settings](https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/1) thread collects setups that
+work well on other monitors, consoles and capture cards. If yours isn't covered above, look there first, and if
+you've found something good, add it.

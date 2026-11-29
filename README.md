@@ -198,6 +198,14 @@ Found a bug or have an idea? [Open an issue](https://github.com/wajihrsiddiqui/a
 the form asks for the details that help most. Pull requests are welcome too, but please run `ctest --preset release`
 first.
 
+## Share your settings
+
+Found a look you love? Post it in the
+[Share your settings](https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/1) thread: your monitor, what
+you're capturing and the settings you landed on, ideally with a screenshot. Every monitor, console and game is a
+little different, so your setup is the best head start the next person with the same gear can get, and the
+standouts may find their way into the built-in presets.
+
 ## License
 
 Ambient Edge Blur is free software, licensed under the
