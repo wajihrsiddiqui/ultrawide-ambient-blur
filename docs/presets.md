@@ -15,12 +15,15 @@ Choosing a preset fills in the settings below it; the source to extend stays as 
 |---|---|---|---|---|---|---|---|---|
 | **ScreenX-style** (the defaults) | Stretch | 11% | 0% | 53 px | 1632 px | 87 px | 100% | The scene seems to carry on past its edges: a softly blurred continuation, not a haze |
 | **Seamless** | Stretch | 11% | 50% | 53 px | 1632 px | 87 px | 100% | The same, without a visible join beside the picture or objects appearing twice there |
-| **Subtle** | Stretch | 11% | 0% | 80 px | 600 px | 64 px | 60% | Competitive games, and OLEDs: less light means less automatic dimming |
+| **Subtle** | Stretch | 11% | 0% | 80 px | 600 px | 64 px | 60% | Competitive games: dimmer sides distract less and reduce an OLED's automatic dimming, at the cost of slightly less even wear |
 | **Ambient glow** | Mirror | – | – | 320 px | 1024 px | 32 px | 100% | A soft haze of the edge colours |
 | **Bias lighting** | Stretch | 0% | 0% | 384 px | 2048 px | 32 px | 80% | Smooth bands of colour, like LED strips behind a screen |
 
 The pixel values suit 1440p canvases. They're measured in canvas pixels, so on a 2160-pixel-tall canvas use about
 1.5× the values, and on a 1080-pixel-tall one about 0.75×. The percentages work at any size.
+
+On an OLED, the sides wear about as evenly as the rest of the panel when Glow Brightness is near 100% and the glow
+reaches the screen's edge, as ScreenX-style and Seamless do. Lower values trade some of that for a calmer picture.
 
 #### ScreenX-style or Seamless?
 

@@ -11,9 +11,10 @@
   <a href="LICENSE"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>
 </p>
 
-**Ambient Edge Blur** is a free OBS Studio plugin for anyone who shows a 16:9 game on an ultrawide (21:9) canvas.
-Instead of black bars, the empty sides fill with a softly blurred continuation of your game, so the picture seems to
-carry on past its edges. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR when
+**Ambient Edge Blur** is a free OBS Studio plugin for playing console games through a capture card on an ultrawide
+OLED monitor. Consoles send a fixed 16:9 picture, which leaves black bars down both sides of a 21:9 screen. The plugin
+fills them with a softly blurred continuation of the game, so the picture seems to carry on past its edges and the
+whole panel stays in use. It comes with a second filter, **SDR to HDR**, that turns ordinary SDR games into HDR when
 OBS outputs HDR.
 
 <p align="center">
@@ -28,6 +29,23 @@ comparisons in <a href="docs/presets.md#screenx-style-or-seamless">Recommended s
   <img src="docs/media/demo.gif" alt="Describe what the GIF shows" width="100%">
 </p>
 -->
+
+## Why it exists
+
+Consoles such as the Nintendo Switch 2 only output 16:9, and most console games have no ultrawide option. Played at
+full height on a 21:9 monitor, they leave about a quarter of the screen black: on a 3440×1440 panel, two 440-pixel
+columns.
+
+On an OLED, those bars cost more than looks. Every OLED pixel makes its own light and ages a little for every hour
+it's lit. Long 16:9 sessions age the middle of the panel while the sides sit dark, and over time the difference can
+show as a faint outline of the 16:9 area on full-screen content. Static black bars are one of the classic causes of
+this uneven wear.
+
+Ambient Edge Blur keeps the sides lit with colour and brightness that follow the game, so the whole panel ages more
+evenly, and the extra width feels like part of the game instead of dead space. It's built for the capture-card setup:
+the console plays into OBS, and you play on OBS's full-screen projector, with the glow tracking the picture in real
+time. The [capture card guide](docs/capture-cards.md) walks through it end to end. It's a complement to your
+monitor's own panel care (pixel refresh and the like), not a replacement.
 
 ## Features
 

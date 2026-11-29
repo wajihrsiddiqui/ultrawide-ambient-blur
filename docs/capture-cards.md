@@ -2,9 +2,10 @@
 
 [← Back to the README](../README.md)
 
-Ambient Edge Blur works with any capture card, which makes it a nice way to play 16:9 console games on an ultrawide
-monitor. This guide was written with a **Nintendo Switch 2** and an **Elgato 4K S** on a 3440×1440 HDR OLED. Other
-consoles and cards work the same way, though menu names differ.
+This is the setup Ambient Edge Blur was made for: a console that only outputs 16:9, played through a capture card on
+an ultrawide monitor, where the glow replaces the black bars (and, on an OLED, keeps the sides from sitting dark while
+the middle wears; see [Why it exists](../README.md#why-it-exists)). This guide was written with a **Nintendo Switch 2**
+and an **Elgato 4K S** on a 3440×1440 HDR OLED. Other consoles and cards work the same way, though menu names differ.
 
 ## The short version
 
