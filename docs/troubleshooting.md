@@ -62,5 +62,5 @@ the OBS log.
 
 ## Still stuck?
 
-[Open an issue](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/issues/new/choose). The form asks for your
+[Open an issue](https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/new/choose). The form asks for your
 OBS version, settings and a log link (*Help → Log Files → Upload Current Log File*).

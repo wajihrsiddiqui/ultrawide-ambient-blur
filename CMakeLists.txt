@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.26...4.5)
 project(ambient-edge-blur
   VERSION 1.0.0
   DESCRIPTION "Ambient edge blur and SDR-to-HDR inverse tone mapping filters for OBS Studio"
-  HOMEPAGE_URL "https://github.com/wajihrsiddiqui/ultrawide-ambient-blur"
+  HOMEPAGE_URL "https://github.com/wajihrsiddiqui/ambient-edge-blur"
   LANGUAGES CXX)
 
 set(AEB_DISPLAY_NAME "Ambient Edge Blur")

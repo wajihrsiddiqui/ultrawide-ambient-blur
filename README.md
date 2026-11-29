@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/wajihrsiddiqui/ultrawide-ambient-blur?sort=semver&label=download"></a>
-  <a href="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://github.com/wajihrsiddiqui/ambient-edge-blur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/wajihrsiddiqui/ambient-edge-blur?sort=semver&label=download"></a>
+  <a href="https://github.com/wajihrsiddiqui/ambient-edge-blur/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/wajihrsiddiqui/ambient-edge-blur/actions/workflows/build.yml/badge.svg"></a>
   <img alt="OBS Studio 33 or newer" src="https://img.shields.io/badge/OBS%20Studio-33%2B-302e31?logo=obsstudio&logoColor=white">
   <img alt="Windows 10 and 11, 64-bit" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4">
   <img alt="HDR: Rec. 2100 PQ" src="https://img.shields.io/badge/HDR-Rec.%202100%20PQ-8a2be2">
@@ -80,7 +80,7 @@ monitor's own panel care (pixel refresh and the like), not a replacement.
 ## Install
 
 1. Download `ambient-edge-blur-<version>-windows-x64.zip` from the
-   [latest release](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/releases/latest).
+   [latest release](https://github.com/wajihrsiddiqui/ambient-edge-blur/releases/latest).
 2. Close OBS.
 3. Open the ZIP and drag the **ambient-edge-blur** folder into `C:\ProgramData\obs-studio\plugins`. ProgramData is
    hidden by default, so paste that path into File Explorer's address bar, and create the `plugins` folder if it isn't
@@ -163,8 +163,8 @@ installed OBS Studio 30.1 or newer. No OBS SDK is needed: the build reads your i
 headers and compiles against that exact version.
 
 ```powershell
-git clone https://github.com/wajihrsiddiqui/ultrawide-ambient-blur.git
-cd ultrawide-ambient-blur
+git clone https://github.com/wajihrsiddiqui/ambient-edge-blur.git
+cd ambient-edge-blur
 cmake --preset default                          # uses the newest Visual Studio installed
 cmake --build --preset release
 ctest --preset release                          # unit tests + a headless OBS integration test
@@ -194,7 +194,7 @@ cmake --install build/default --config Release  # installs into C:\ProgramData\o
 
 ## Feedback and contributing
 
-Found a bug or have an idea? [Open an issue](https://github.com/wajihrsiddiqui/ultrawide-ambient-blur/issues/new/choose);
+Found a bug or have an idea? [Open an issue](https://github.com/wajihrsiddiqui/ambient-edge-blur/issues/new/choose);
 the form asks for the details that help most. Pull requests are welcome too, but please run `ctest --preset release`
 first.
 
